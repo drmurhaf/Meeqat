@@ -495,8 +495,8 @@ function stats(){
   const wk=key(new Date(y,m,d-(now.getDay()+1)%7)),mk=key(monthRange(now).st);
   let w=0,mo=0,wd=0,md=0;
   Object.keys(S.log).forEach(k=>{if(k>tk||!Object.keys(S.log[k]||{}).length)return;const v=score(k);if(k>=wk){w+=v;wd++}if(k>=mk){mo+=v;md++}});
-  const mn=now.toLocaleDateString(LOCALE,{month:"long"});
-  el.innerHTML='<div class="hc'+(perReady("wk")?" wr":"")+'" title="'+(perReady("wk")?"التقرير الأسبوعي":"نقاط الأسبوع")+'"><small>الأسبوع</small><b class="'+(w<0?"neg":"")+'">'+w+'</b></div><div class="hc m'+(perReady("mo")?" mr"+(perReady("mo").miss?" mw":""):"")+'" title="'+(perReady("mo")?"التقرير الشهري":"نقاط الشهر")+'"><small>الشهر</small><b class="'+(mo<0?"neg":"")+'">'+mo+'</b></div>'}
+  const mn=now.toLocaleDateString(LOCALE,{month:"long"});try{const rw=perReady("wk",1),rm=perReady("mo",1);if(rw)w=rw.tot;if(rm)mo=rm.tot}catch(e){}
+  el.innerHTML='<div class="hc'+(perReady("wk",1)?" wr":"")+'" title="'+(perReady("wk",1)?"التقرير الأسبوعي":"نقاط الأسبوع")+'"><small>الأسبوع</small><b class="'+(w<0?"neg":"")+'">'+w+'</b></div><div class="hc m'+(perReady("mo",1)?" mr"+(perReady("mo",1).miss?" mw":""):"")+'" title="'+(perReady("mo",1)?"التقرير الشهري":"نقاط الشهر")+'"><small>الشهر</small><b class="'+(mo<0?"neg":"")+'">'+mo+'</b></div>'}
 function dayDetail(k,back){
   const l=S.log[k]||{},p=k.split("-").map(Number),dt=new Date(p[0],p[1]-1,p[2]);
   const rows=NAMES.map(n=>{const r=l[n[0]];if(!r)return '<div class="dr"><b>'+n[1]+'</b><span>لم تُسجَّل</span></div>';const o=OPTS.find(x=>x[0]==r.o);return '<div class="dr k c-'+(r.o=="miss"&&r.q?"qada":r.o)+'"><b>'+n[1]+'</b><span>'+OL(o,r)+(r.s?" + سنة":"")+(r.w?" + وتر":"")+qnote(r)+'</span>'+pt(ptsOf(r))+'</div>'}).join("")+(dhOn(k)?'<div class="dr k c-m10"><b>صلاة الضحى</b><span>تم أداؤها</span>'+pt(DUHA_PTS)+'</div>':"");
@@ -1123,10 +1123,12 @@ function perMk(st,i,mo){const d=new Date(st.getFullYear(),st.getMonth(),st.getDa
 function perWeek(now,off){const b=(now.getDay()+1)%7,s=new Date(now.getFullYear(),now.getMonth(),now.getDate()-b+off,12),a=[];for(let i=0;i<7;i++)a.push(perMk(s,i,0));return a}
 function perMonth(mr){const a=[];for(let i=0;i<mr.n;i++)a.push(perMk(mr.st,i,1));return a}
 /* يرجع بيانات التقرير إذا كان جاهزاً وإلا null. kind: "wk" أو "mo" */
-function perReady(kind){
+function perReady(kind,vo){
   try{
-    ensure();const now=new Date(),mo=kind=="mo";
-    if(VD||!T[4]||now<T[4].s)return null;
+    ensure();const real=new Date(),mo=kind=="mo";
+    if(VD&&!vo)return null;
+    const now=VD?vday(real):real;
+    if(!VD&&(!T[4]||real<T[4].s))return null;
     let cur,prv;
     if(mo){
       const mr=monthRange(now),nx=monthRange(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
@@ -1224,7 +1226,7 @@ function perAnim(d){
   fx.innerHTML=h;card.appendChild(fx);
   setTimeout(()=>{if(fx.isConnected)fx.querySelectorAll("i").forEach(e=>e.remove())},7000);
 }
-function perRep(kind){const d=perReady(kind);if(d)perShow(d)}
+function perRep(kind){const d=perReady(kind,1);if(d)perShow(d)}
 /* فتح النافذة تلقائياً مرة واحدة لكل أسبوع/شهر بعد تسجيل العشاء. إذا اجتمعا (الجمعة آخر الشهر) يظهر الأسبوعي ثم الشهري بعد إغلاقه */
 let PERP=0;
 const PER_FLAG={wk:"wrShown",mo:"mrShown"};
