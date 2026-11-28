@@ -487,8 +487,8 @@ function times(d){
   const ends=[noon-t(0.833)+of[1]/60,st[2],st[3],st[4],24];
   return NAMES.map((n,i)=>({k:n[0],n:n[1],s:H(st[i]),e:H(ends[i]),sr:i==0?H(noon-t(0.833)+of[1]/60):null}));
 }
-let T=[],TD="",TN=[],TP=null;
-function ensure(){const now=new Date(),k=key(now);if(k!==TD){TD=k;T=times(now);const tm=new Date(now.getTime()+864e5);TN=times(tm);TP=times(new Date(now.getTime()-864e5))}}
+let T=[],TD="",TN=[],TP=null,VD=0;
+function ensure(){const now=new Date(),k=key(now);if(k!==TD){TD=k;VD=0;T=times(now);const tm=new Date(now.getTime()+864e5);TN=times(tm);TP=times(new Date(now.getTime()-864e5))}}
 const score=(k)=>{const l=S.log[k]||{};let s=0;for(const p of NAMES){const r=l[p[0]];if(r)s+=ptsOf(r)}return s+(dhOn(k)?DUHA_PTS:0)};
 const ptsOf=r=>{if(r.f){const o=OPTSF.find(x=>x[0]==r.o);return (r.o=="miss"&&r.q?0:(o?(r.o=="m10"&&r.l?5:o[2]):0))+(r.s?1:0)+(r.w?3:0)}const o=OPTS.find(x=>x[0]==r.o);return (r.o=="miss"&&r.q?0:(o?(r.o=="m5"&&r.l?3:o[2]):0))+(r.s?1:0)+(r.w?3:0)};
 const OL=(o,r)=>r&&r.f?((OPTSF.find(x=>x[0]==r.o)||[0,""])[1]+(r.o=="m10"&&r.l?" (متأخرة)":"")):o?(o[0]=="m5"&&r&&r.l?"متأخراً: "+o[1]:o[1]):"";
@@ -1047,13 +1047,13 @@ function excSheet(dk,idx,r){
 }
 function render(){
   ensure();try{setGreet()}catch(e){}autoMiss();nativeSchedule();nativeDone();nativeOpts();nativeWidget();const now=new Date(),k=key(now),log=S.log[k]||{};
-  $("sub").textContent=now.toLocaleDateString(CALLOC(),{weekday:"long",day:"numeric",month:"long"})+" · "+(S.city=="موقعي الحالي"&&S.locName?S.locName:S.city);
+  $("sub").textContent=(VD?vday(now):now).toLocaleDateString(CALLOC(),{weekday:"long",day:"numeric",month:"long"})+" · "+(S.city=="موقعي الحالي"&&S.locName?S.locName:S.city);
   let cur=-1;T.forEach((p,i)=>{if(now>=p.s)cur=i});
-  $("list").innerHTML=T.map((p,i)=>{
+  $("list").innerHTML=VD?pastList(now):T.map((p,i)=>{
     const open=now>=p.s,r=log[p.k];let cc="",badge='<span class="pt none">—</span>',sub=open?(i==cur?"الوقت الآن · اضغط للتسجيل":"اضغط للتسجيل"):"لم يحن الوقت بعد";
     if(r){const v=ptsOf(r),o=OPTS.find(x=>x[0]==r.o);badge='<span class="pt '+(v<0?"neg":"")+'">'+(v>0?"+":"")+v+'</span>';sub=OL(o,r)+(r.s?" + سنة":"")+(r.w?" + وتر":"")+qnote(r)+(r.o=="miss"&&!r.q?" · اضغط لقضائها (+1)":"")+(r.o==="excuse"?(r.xe?qT(" · حتى "," · until ")+fd(r.xe):"")+(open?qT(" · اضغط للإلغاء"," · tap to cancel"):""):"");cc=" k c-"+(r.o=="miss"&&r.q?"qada":r.o)}
     return '<button class="p '+(i==cur?"cur":"")+(open?"":" lock")+cc+'" data-i="'+i+'"><span class="ic'+(p.k=="isha"?" nt":"")+'">'+pIcon(p.k,26)+'</span><div class="n"><b>'+p.n+'</b><small>'+sub+'</small></div><span class="t">'+fmt(p.s)+'</span>'+badge+'</button>'+(i==0?(()=>{const so=now>=p.sr,dd=dhOn(k),ex=T[1]&&now>=T[1].s,lk=!so||ex;return '<button class="p sr'+(lk?" lock":"")+(dd?" k c-m10":"")+'" data-d="1"><span class="ic">'+pIcon("sunrise",26)+'</span><div class="n"><b>الشروق</b><small>'+(dd?"تم أداء صلاة الضحى":!so?"لم يحن الوقت بعد":ex?"فات وقت صلاة الضحى":"اضغط لتسجيل صلاة الضحى (+2)")+'</small></div><span class="t">'+fmt(p.sr)+'</span>'+(dd?'<span class="pt">+2</span>':'<span class="pt none">—</span>')+'</button>'})():"")}).join("");
-  const sc=score(k);$("sc").textContent=sc;$("rg").style.strokeDashoffset=238.8*(1-Math.max(0,Math.min(1,sc/55)));try{ringState(sc,now,log)}catch(e){}
+  const sc=score(VD?key(vday(now)):k);$("sc").textContent=sc;$("rg").style.strokeDashoffset=238.8*(1-Math.max(0,Math.min(1,sc/55)));try{if(VD)ringPast(sc);else ringState(sc,now,log)}catch(e){}
   const nx=T.findIndex(p=>p.s>now);
   const np=nx>=0?T[nx]:TN[0];
   $("nn").textContent=np.n;$("nl").textContent="الصلاة القادمة · "+fmt(np.s);HN=np.k;setScene(sceneFor(np,now));
@@ -1081,6 +1081,7 @@ $("ov").addEventListener("click",e=>{if(e.target.id=="ov")closeSheet()});
 /* نهاية وقت كل صلاة اليوم: الفجر عند الشروق، والظهر عند العصر، والعصر عند المغرب، والمغرب عند العشاء، والعشاء عند منتصف الليل */
 function prayEndMs(i){const n=new Date();return +[T[0].sr,T[2].s,T[3].s,T[4].s,new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,0)][i]}
 $("list").addEventListener("click",e=>{
+  if(VD)return;
   const sb=e.target.closest(".p.sr");
   if(sb){ensure();const n=new Date();if(T[0]&&T[1]&&n>=T[0].sr&&n<T[1].s){const k0=key(n);S.dh=S.dh||{};if(S.dh[k0])delete S.dh[k0];else S.dh[k0]=1;save();render()}return}
   const b=e.target.closest(".p");if(!b||b.dataset.i===undefined)return;const p=T[+b.dataset.i];if(new Date()<p.s)return;
@@ -1192,6 +1193,24 @@ $("gear").onclick=()=>{
     if(id=="sv"){grab();const pe_=profErr();if(pe_){d.open=Object.assign({},d.open,{prof:true});draw();const t=$("pf_ts");if(t){t.textContent=pe_;t.style.color="var(--bad)";t.style.fontWeight="700";t.scrollIntoView({block:"center"})}return}Object.assign(S,{prof:d.prof,mode:d.mode,city:d.city,lat:d.lat,lng:d.lng,method:d.method,asr:d.asr,tf:d.tf,snd:d.snd,sndName:d.sndName,sndPre:d.sndPre,sndPreName:d.sndPreName,pre:d.pre,notif:d.notif,ka:d.ka,flip:d.flip,pm:d.pm,sndA20:d.sndA20,sndA20Name:d.sndA20Name,sndA60:d.sndA60,sndA60Name:d.sndA60Name,sndE10:d.sndE10,sndE10Name:d.sndE10Name,locName:d.locName,mAuto:d.mAuto});if(!CITIES[S.city]&&S.city!="موقعي الحالي")S.city="موقع مخصص";save();TD="";closeSheet();render();kaSync(true);if(S.notif)showUb();else hideUb()}
   };
 };
+/* تصفّح الأيام السابقة في الصفحة الرئيسية: السحب لليسار = اليوم السابق، ولليمين = العودة نحو اليوم (عرض فقط) */
+function vday(n){return new Date(n.getFullYear(),n.getMonth(),n.getDate()+VD,12)}
+function vdMin(){const ks=Object.keys(S.log).filter(k=>Object.keys(S.log[k]||{}).length).sort();if(!ks.length)return 0;const a=ks[0].split("-").map(Number),n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate());return Math.min(0,-Math.round((d0-new Date(a[0],a[1]-1,a[2]))/864e5))}
+function dayGo(st){const m=vdMin(),n=Math.max(m,Math.min(0,VD+st));if(n===VD){if(st<0)bkToast(qT("لا توجد تسجيلات أقدم من ذلك","No older records"));return}VD=n;render()}
+function ringPast(sc){const ring=document.querySelector(".hero .ring");if(!ring)return;ring.className="ring";ring.removeAttribute("role");ring.removeAttribute("tabindex");ring.removeAttribute("aria-label");const sp=ring.querySelector("span");if(sp)sp.textContent=qT("نقاط ذلك اليوم","That day's points");const rb=ring.querySelector(".rb");if(rb)rb.textContent=tierOf(sc).e}
+function pastList(now){
+  const dt=vday(now),vk=key(dt),log=S.log[vk]||{},tt=times(dt);
+  return '<div class="s" style="text-align:center;margin:0">'+fd(vk)+' · '+qT("اسحب لليمين للعودة","Swipe left to go back")+'</div>'+tt.map((p,i)=>{
+    const r=log[p.k];let cc="",badge='<span class="pt none">—</span>',sub=qT("لم تُسجَّل","Not logged");
+    if(r){const v=ptsOf(r),o=OPTS.find(x=>x[0]==r.o);badge='<span class="pt '+(v<0?"neg":"")+'">'+(v>0?"+":"")+v+'</span>';sub=OL(o,r)+(r.s?" + سنة":"")+(r.w?" + وتر":"")+qnote(r)+(r.o==="excuse"&&r.xe?qT(" · حتى "," · until ")+fd(r.xe):"");cc=" k c-"+(r.o=="miss"&&r.q?"qada":r.o)}
+    return '<button class="p'+cc+'" type="button"><span class="ic'+(p.k=="isha"?" nt":"")+'">'+pIcon(p.k,26)+'</span><div class="n"><b>'+p.n+'</b><small>'+sub+'</small></div><span class="t">'+fmt(p.s)+'</span>'+badge+'</button>'+(i==0?(()=>{const dd=dhOn(vk);return '<button class="p'+(dd?" k c-m10":"")+'" type="button"><span class="ic">'+pIcon("sunrise",26)+'</span><div class="n"><b>الشروق</b><small>'+(dd?"تم أداء صلاة الضحى":qT("لم تُسجَّل صلاة الضحى","Duha not logged"))+'</small></div><span class="t">'+fmt(p.sr)+'</span>'+(dd?'<span class="pt">+2</span>':'<span class="pt none">—</span>')+'</button>'})():"")}).join("");
+}
+(function(){
+  let sx=0,sy=0,st=0,ok=false;
+  document.addEventListener("touchstart",e=>{ok=false;if(!e.touches||e.touches.length!==1)return;const o=document.getElementById("ov"),a=document.getElementById("aw"),t=e.target;if(o&&o.classList.contains("on"))return;if(a&&a.classList.contains("on"))return;if(!t||!t.closest||t.closest("input,select,textarea")||!t.closest("header,.hero,#list"))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();ok=true},{passive:true});
+  document.addEventListener("touchend",e=>{if(!ok)return;ok=false;const t=e.changedTouches&&e.changedTouches[0];if(!t)return;const dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-st>800)return;dayGo((LANG_EN?dx>0:dx<0)?-1:1)},{passive:true});
+  document.addEventListener("touchcancel",()=>{ok=false},{passive:true});
+})();
 $("qc").addEventListener("click",e=>{
   if(e.target.id=="qd"){
     const k0=key(new Date());let n=0;
