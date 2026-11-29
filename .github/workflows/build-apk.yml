@@ -1805,7 +1805,7 @@ jobs:
               }'''
           s=s.replace('android {',sign,1)
           s=re.sub(r'versionCode\s+\d+','versionCode ${{ github.run_number }}',s,count=1)
-          s=re.sub(r'versionName\s+"[^"]*"','versionName "1.0.%d"'%(${{ github.run_number }}-79),s,count=1)
+          s=re.sub(r'versionName\s+"[^"]*"','versionName "1.0.%d"'%(${{ github.run_number }}-82),s,count=1)
           open(p,'w').write(s)
           PY
       - name: Build debug APK
@@ -1827,7 +1827,7 @@ jobs:
           TAG: v${{ github.run_number }}
           INPUT_NOTES: ${{ github.event.inputs.notes }}
         run: |
-          VER="1.0.$(( ${TAG#v} - 79 ))"
+          VER="1.0.$(( ${TAG#v} - 82 ))"
           cp android/app/build/outputs/apk/debug/app-debug.apk "meeqat-$TAG.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "meeqat.apk"          
           if [ -n "$INPUT_NOTES" ]; then
