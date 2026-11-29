@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeqat — Track your prayers, earn points</title>
+<meta name="description" content="Meeqat tracks your five daily prayers with points: accurate times, adhan and alerts, make-up prayers, and daily and weekly reports.">
+<link rel="icon" href="../assets/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04140f;--panel:#0b2a21;--line:#14392d;--text:#e8f3ee;--mute:#8fb0a3;--mint:#33c99a;--gold:#e0c27a;--orange:#f97316;--purple:#a855f7;--blue:#2563eb;--green:#16a34a;--yellow:#eab308}
+@media(prefers-color-scheme:light){:root{--bg:#f2f8f5;--panel:#fff;--line:#cfe3da;--text:#0b2a21;--mute:#4d6f61;--gold:#9a7a1f;--mint:#0f8f68}}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:'Readex Pro',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;padding-top:env(safe-area-inset-top,0)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0;gap:12px}
+header .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;text-decoration:none;color:var(--gold)}
+header img{width:40px;height:40px;border-radius:12px}
+nav a{margin-inline-start:18px;color:var(--mute);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--text)}
+nav a.lang{border:1px solid var(--line);border-radius:999px;padding:4px 14px;color:var(--text)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center;padding:36px 0 64px}
+.hero h1{font-size:clamp(34px,6vw,58px);line-height:1.15;font-weight:700}
+.hero h1 span{display:block;color:var(--gold)}
+.hero p{color:var(--mute);font-size:18px;max-width:34ch;margin:18px 0 28px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 26px;border-radius:999px;font-weight:600;text-decoration:none;background:var(--mint);color:#04140f}
+.btn.alt{background:transparent;border:1px solid var(--line);color:var(--text)}
+.phone{justify-self:center;width:min(300px,78vw);border-radius:34px;border:6px solid #0f3a2d;box-shadow:0 30px 80px rgba(51,201,154,.18);overflow:hidden;background:#000}
+.phone img{display:block;width:100%;height:auto}
+section{padding:56px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,4vw,38px);line-height:1.25;margin-bottom:8px}
+.sub{color:var(--mute);margin-bottom:28px}
+.feats{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 40px}
+.feats li{padding:16px 0;border-bottom:1px solid var(--line);display:flex;gap:14px}
+.feats b{display:block;font-size:17px}
+.feats small{color:var(--mute);font-size:14.5px}
+.feats .ic{font-size:24px;line-height:1.5}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+.opts{display:grid;gap:10px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:14px;padding:12px 16px;cursor:pointer;text-align:start}
+.opt[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c)}
+.opt em{font-style:normal;font-weight:700;color:var(--c);min-width:3ch;text-align:end}
+.sunnah{display:flex;gap:10px;align-items:center;margin-top:14px;color:var(--mute);cursor:pointer}
+.score{background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:28px;text-align:center}
+.score .n{font-size:84px;font-weight:700;line-height:1.1;color:var(--mint)}
+.score .t{font-size:22px;font-weight:600;margin-top:6px}
+.score p{color:var(--mute);margin-top:8px;font-size:15px}
+.shots{display:flex;gap:18px;overflow-x:auto;padding:6px 2px 18px;scroll-snap-type:x mandatory}
+.shots figure{flex:0 0 min(240px,68vw);scroll-snap-align:start}
+.shots img{width:100%;height:auto;border-radius:22px;border:1px solid var(--line);display:block}
+.shots figcaption{margin-top:10px;color:var(--mute);font-size:14.5px;text-align:center}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;list-style:none;padding:0;counter-reset:s}
+.steps li{counter-increment:s;border-top:3px solid var(--gold);padding-top:14px}
+.steps li::before{content:counter(s);font-size:34px;font-weight:700;color:var(--gold);display:block;line-height:1.2}
+.steps b{display:block}.steps span{color:var(--mute);font-size:15px}
+.cta{text-align:center;padding:72px 0}
+.cta img{width:96px;border-radius:26px;margin-bottom:16px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--mute);font-size:14px;text-align:center}
+@media(max-width:760px){.hero,.demo,.feats,.steps{grid-template-columns:1fr}.hero{text-align:center}.hero p{margin-inline:auto}.btns{justify-content:center}nav a:not(.lang){display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="brand" href="#"><img src="../assets/logo.webp" alt="Meeqat logo">Meeqat</a>
+  <nav><a href="#features">Features</a><a href="#points">Points</a><a href="#screens">Screens</a><a href="#download">Download</a><a class="lang" href="../" hreflang="ar" lang="ar">العربية</a></nav>
+</header>
+
+<main>
+<div class="hero">
+  <div>
+    <h1>Pray on time,<span>and see your reward add up</span></h1>
+    <p>Meeqat tracks your five daily prayers with points, reminds you at the adhan, and shows your progress day by day.</p>
+    <div class="btns">
+      <a class="btn" href="https://github.com/drmurhaf/Meeqat/releases/latest/download/meeqat.apk">Download for Android</a>
+      <a class="btn alt" href="#points">Try the points</a>
+    </div>
+  </div>
+  <div class="phone"><img src="../assets/home.webp" alt="Meeqat home screen: next prayer and today's times" width="520" height="1010"></div>
+</div>
+
+<section id="features">
+  <h2>Everything you need to stay consistent</h2>
+  <p class="sub">Meeqat's features at a glance.</p>
+  <ul class="feats">
+    <li><span class="ic">🕌</span><div><b>Prayer times and countdown</b><small>See the next prayer and how long is left, with all five times and sunrise.</small></div></li>
+    <li><span class="ic">📍</span><div><b>Location and calculation method</b><small>Detect your location automatically or choose it manually, with a list of calculation methods by region.</small></div></li>
+    <li><span class="ic">🔊</span><div><b>Adhan and alerts</b><small>Adhan when the time enters, plus alerts before prayer and when you haven't logged one, even in the background.</small></div></li>
+    <li><span class="ic">⭐</span><div><b>Points for every prayer</b><small>Choose how you prayed and earn points, with extra for sunnah, witr and duha.</small></div></li>
+    <li><span class="ic">🕋</span><div><b>Make up missed prayers</b><small>Mark what you made up and its points go from −5 to 0 on its day.</small></div></li>
+    <li><span class="ic">📊</span><div><b>Daily and weekly reports</b><small>Charts for the week, month, year and all time, plus a report card you can share.</small></div></li>
+    <li><span class="ic">🌿</span><div><b>Levels and encouragement</b><small>Messages like "Accepted day" and "Steady week", tracking congregation, sunnah and witr.</small></div></li>
+    <li><span class="ic">🌐</span><div><b>Arabic and English</b><small>Light and dark themes, Hijri dates, and options for women.</small></div></li>
+    <li><span class="ic">💾</span><div><b>Save and import your data</b><small>Back up your history and import it any time, or start again from zero.</small></div></li>
+  </ul>
+</section>
+
+<section id="points">
+  <h2>Try the points system</h2>
+  <p class="sub">Pick how you prayed Fajr to see its points.</p>
+  <div class="demo">
+    <div>
+      <div class="opts" id="opts"></div>
+      <label class="sunnah"><input type="checkbox" id="sun"> I also prayed the sunnah (+1 point)</label>
+    </div>
+    <div class="score" aria-live="polite">
+      <div class="n" id="n">0</div>
+      <div class="t" id="t">Choose an option</div>
+      <p id="d">Your prayer's points will show here.</p>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <h2>App screens</h2>
+  <p class="sub">Swipe to see more.</p>
+  <div class="shots">
+    <figure><img loading="lazy" src="../assets/log.webp" alt="Log a prayer sheet" width="520" height="1010"><figcaption>Log how you prayed</figcaption></figure>
+    <figure><img loading="lazy" src="../assets/daily.webp" alt="Daily report" width="520" height="1118"><figcaption>Daily report</figcaption></figure>
+    <figure><img loading="lazy" src="../assets/weekly.webp" alt="Weekly report" width="520" height="896"><figcaption>Weekly report</figcaption></figure>
+    <figure><img loading="lazy" src="../assets/chart.webp" alt="Last 7 days chart" width="520" height="476"><figcaption>Last 7 days chart</figcaption></figure>
+    <figure><img loading="lazy" src="../assets/settings.webp" alt="Settings" width="520" height="1088"><figcaption>Settings</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><b>Set your location</b><span>Meeqat calculates times automatically.</span></li>
+    <li><b>Log your prayer</b><span>Choose how you prayed and add the sunnah.</span></li>
+    <li><b>Follow your progress</b><span>See your points and reports, and share them.</span></li>
+  </ol>
+</section>
+
+<section class="cta" id="download">
+  <img src="../assets/logo.webp" alt="" width="96" height="96">
+  <h2>Start with Meeqat today</h2>
+  <p class="sub">Available for Android phones.</p>
+  <a class="btn" href="https://github.com/drmurhaf/Meeqat/releases/latest/download/meeqat.apk">Download meeqat.apk</a>
+</section>
+</main>
+<footer>Meeqat · © <span id="y"></span></footer>
+</div>
+
+<script>
+const O=[["Congregation in the mosque",10,"var(--green)","The highest reward. Keep it up."],["Congregation at home or work, or alone in the mosque",5,"var(--blue)","Good. The mosque is better."],["Alone (on time)",3,"var(--purple)","On time, and that's what matters."],["Alone (late)",2,"var(--orange)","Try to pray earlier next time."],["Make-up (qada)",1,"var(--yellow)","May God reward you for making it up."],["Missed",-5,"#dc2626","You can make it up and bring it back to 0."]];
+let sel=-1;const opts=document.getElementById('opts'),sun=document.getElementById('sun');
+O.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';b.type='button';b.style.setProperty('--c',o[2]);b.setAttribute('aria-pressed','false');
+b.innerHTML='<span>'+o[0]+'</span><em>'+(o[1]>0?'+':'')+o[1]+'</em>';
+b.onclick=()=>{sel=i;upd()};opts.appendChild(b)});
+sun.onchange=upd;
+function upd(){[...opts.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===sel));
+if(sel<0)return;const o=O[sel];let p=o[1]+(sun.checked&&o[1]>0?1:0);
+document.getElementById('n').textContent=p;document.getElementById('t').textContent=o[0];document.getElementById('d').textContent=o[3]}
+document.getElementById('y').textContent=new Date().getFullYear();
+</script>
+</body>
+</html>
