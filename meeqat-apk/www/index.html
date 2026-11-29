@@ -81,7 +81,8 @@ header h1{font-size:20px;margin:0}header small{color:var(--mut);display:block;fo
 .lg b{display:inline-block;width:10px;height:10px;border-radius:3px;background:rgb(var(--cr))}.wk div.fut{opacity:.35;cursor:default}
 .seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--mut);border-radius:10px;padding:7px 2px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .dr{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:10px 12px;margin-bottom:6px;font:inherit;text-align:start}.dr b{flex:1;font-weight:500}.dr span{font-size:13px;color:var(--mut)}button.dr{cursor:pointer}
-.ql{max-height:260px;overflow:auto;margin-bottom:10px}.dr input[type=checkbox]{width:20px;height:20px;padding:0;flex:none}.dr .qn{width:62px;padding:6px;text-align:center}
+.ql{max-height:260px;overflow:auto;margin-bottom:10px}.dr input[type=checkbox]{width:20px;height:20px;padding:0;flex:none}
+input[type=range].vlr{border:0;background:transparent;padding:0;height:30px;accent-color:var(--ac)}.dr .qn{width:62px;padding:6px;text-align:center}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #ov.on{display:flex}
 .sheet{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto}
@@ -386,10 +387,16 @@ const PRESND=(()=>{const a=SNDS.filter(s=>s[0].slice(0,2)!="a_");a.splice(4,0,["
 const A20SND=PRESND.slice();A20SND.splice(5,0,["p_iqama","قد قامت الصلاة"]);
 const PSUB=[["a20","A20","بعد 20 دقيقة من دخول الوقت"],["a60","A60","بعد ساعة من دخول الوقت"],["e10","E10","قبل انتهاء الوقت بـ 10 دقائق"]];
 /* واجهة نغمة كل تنبيه من تنبيهات عدم تسجيل الصلاة (قائمة + ملف مخصص + تجربة) */
-function postSndUI(d){return PSUB.map(([s,K,lb])=>{const cur=d["snd"+K],nm=d["snd"+K+"Name"];return '<div class="row"><label>نغمة تنبيه عدم تسجيل الصلاة · '+lb+'</label></div><select id="sp_'+s+'">'+(s=="a20"?A20SND:PRESND).map(o=>'<option value="'+o[0]+'" '+(cur==o[0]?"selected":"")+'>'+o[1]+'</option>').join("")+'</select>'+(cur=="custom"?'<div class="row"><label>'+(nm?("الملف: "+nm):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf_'+s+'" accept="audio/*">':"")+'<button class="btn g pvb'+(PVID=="pv_"+s?" on":"")+'" id="pv_'+s+'" style="margin-top:8px">'+pvLabel(PVID=="pv_"+s)+'</button>'}).join("")}
+function postSndUI(d){return PSUB.map(([s,K,lb])=>{const cur=d["snd"+K],nm=d["snd"+K+"Name"];return '<div class="row"><label>نغمة تنبيه عدم تسجيل الصلاة · '+lb+'</label></div><select id="sp_'+s+'">'+(s=="a20"?A20SND:PRESND).map(o=>'<option value="'+o[0]+'" '+(cur==o[0]?"selected":"")+'>'+o[1]+'</option>').join("")+'</select>'+(cur=="custom"?'<div class="row"><label>'+(nm?("الملف: "+nm):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf_'+s+'" accept="audio/*">':"")+(cur!="off"?volUI("vl_"+s,volPct(d["vol"+K])):"")+'<button class="btn g pvb'+(PVID=="pv_"+s?" on":"")+'" id="pv_'+s+'" style="margin-top:8px">'+pvLabel(PVID=="pv_"+s)+'</button>'}).join("")}
 let AC=null,AU=null;const TNS=[];
 const ac=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();return AC};
-function tone(f,t0,dur,type,vol){const c=ac(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+0.03);g.gain.exponentialRampToValueAtTime(0.0001,n+dur);o.connect(g);g.connect(c.destination);TNS.push(o);o.start(n);o.stop(n+dur+0.05)}
+/* مستوى صوت التنبيهات: النسبة المئوية المحفوظة لكل تنبيه (الافتراضي 100% = السلوك السابق) */
+let MG=null,CURV=1;const mg=()=>{const c=ac();if(!MG||MG.context!==c){MG=c.createGain();MG.connect(c.destination)}return MG};
+const VK={"":"vol",sndpre:"volPre",snda20:"volA20",snda60:"volA60",snde10:"volE10"};
+const volPct=v=>(v>=5&&v<=100)?v:100;
+const volP=slot=>volPct(S[VK[slot||""]]);
+function setVolLive(vg){CURV=vg;try{AE.volume=vg}catch(e){}if(MG){try{MG.gain.value=vg}catch(e){}}}
+function tone(f,t0,dur,type,vol){const c=ac(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+0.03);g.gain.exponentialRampToValueAtTime(0.0001,n+dur);o.connect(g);g.connect(mg());TNS.push(o);o.start(n);o.stop(n+dur+0.05)}
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open("salat",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const idbSet=async(k,v)=>{const db=await idb();return new Promise((res,rej)=>{const t=db.transaction("f","readwrite");t.objectStore("f").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})};
 const idbGet=async k=>{const db=await idb();return new Promise((res,rej)=>{const q=db.transaction("f").objectStore("f").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
@@ -400,6 +407,23 @@ let PVID="",PVT=null,PV0=0,PVD=0;
 const pvLabel=on=>on?'<span class="eq"><i></i><i></i><i></i><i></i></span>⏹ إيقاف':'▶ تجربة الصوت';
 function pvUI(){["pv","pv2","pv_a20","pv_a60","pv_e10"].forEach(x=>{const b=document.getElementById(x);if(!b)return;const on=x==PVID;b.classList.toggle("on",on);b.innerHTML=pvLabel(on);b.style.setProperty("--p","0%")})}
 function pvEnd(){PVID="";if(PVT){clearInterval(PVT);PVT=null}pvUI()}
+/* شريط مستوى الصوت: عند التحريك يُسمع الصوت مباشرة بالمستوى الجديد، ويتوقف بعد ترك الشريط بثانية ونصف */
+const volUI=(id,p)=>'<div class="row"><label>مستوى الصوت</label><b id="'+id+'_v">'+p+'%</b></div><input type="range" class="vlr" id="'+id+'" min="5" max="100" step="5" value="'+p+'">';
+const VMAP={vl_snd:["vol","snd","pv",""],vl_pre:["volPre","sndPre","pv2","sndpre"],vl_a20:["volA20","sndA20","pv_a20","snda20"],vl_a60:["volA60","sndA60","pv_a60","snda60"],vl_e10:["volE10","sndE10","pv_e10","snde10"]};
+let VRT=null,VSAUTO="";
+function volSlide(el,d){
+  const m=VMAP[el.id];if(!m)return;
+  const p=volPct(+el.value);d[m[0]]=p;
+  const lb=document.getElementById(el.id+"_v");if(lb)lb.textContent=p+"%";
+  if(VRT){clearTimeout(VRT);VRT=null}
+  const k=d[m[1]];if(!k||k=="off")return;
+  if(PVID===m[2]){setVolLive(p/100);return}
+  playSound(k,m[3],p);pvStart(m[2],k);VSAUTO=m[2];
+}
+function volRelease(){
+  if(VRT){clearTimeout(VRT);VRT=null}
+  if(VSAUTO&&PVID===VSAUTO){VRT=setTimeout(()=>{VRT=null;if(PVID===VSAUTO)stopSound();VSAUTO=""},1500)}else VSAUTO=""
+}
 function pvStart(id,k){
   PVID=id;PV0=Date.now();PVD={soft:2.8,bell:5.5,chime:2.4}[k]||0;pvUI();
   if(PVT)clearInterval(PVT);
@@ -425,16 +449,16 @@ function kaSync(force){
 function hideUb(){if(UB){UB.remove();UB=null}}
 function showUb(){if(UB||UOK)return;UB=document.createElement("div");UB.className="ub";UB.textContent="🔔 المس الشاشة مرة واحدة لتفعيل صوت الأذان";document.body.appendChild(UB)}
 function unlocked(){UOK=true;hideUb();kaSync()}
-async function playEl(src){AE.muted=false;AE.src=src;AU=AE;await AE.play();if(!UOK)unlocked()}
+async function playEl(src){AE.muted=false;try{AE.volume=CURV}catch(e){}AE.src=src;AU=AE;await AE.play();if(!UOK)unlocked()}
 const unl=()=>{if(UOK||UNL||AU)return;UNL=true;kaSync(true);try{AE.muted=true;AE.src=SIL;const pr=AE.play();if(pr&&pr.then)pr.then(()=>{if(AE.src===SIL)AE.pause();AE.muted=false;unlocked()}).catch(()=>{AE.muted=false;UNL=false})}catch(e){UNL=false}};
 ["pointerdown","touchend","keydown","click"].forEach(ev=>document.addEventListener(ev,unl,{passive:true}));
-async function playSound(k,slot){
-  stopSound();hideSnb();
+async function playSound(k,slot,pct){
+  stopSound();hideSnb();CURV=(pct==null?volP(slot):volPct(pct))/100;
   try{
     if(k=="off")return;
     if(ADH[k]){await playEl(ADH[k]);return}
     if(k=="custom"){let b=await idbGet(slot||"snd");if(!b&&/^snd(a20|a60|e10)$/.test(slot||""))b=await idbGet("sndpost");if(b){await playEl(URL.createObjectURL(b));return}k="soft"}
-    const c=ac();if(c.state!="running"){try{await c.resume()}catch(e){}if(c.state!="running"){showSnb(k,slot);return}}
+    const c=ac();mg().gain.value=CURV;if(c.state!="running"){try{await c.resume()}catch(e){}if(c.state!="running"){showSnb(k,slot);return}}
     if(k=="soft")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,i*.45,1.4,"sine",.25));
     else if(k=="bell")[0,1.6,3.2].forEach(t=>{tone(880,t,2.2,"sine",.3);tone(1760,t,1.4,"sine",.12);tone(2637,t,.8,"sine",.06)});
     else if(k=="chime")[784,988,1175,988,784].forEach((f,i)=>tone(f,i*.35,.9,"triangle",.25));
@@ -626,7 +650,7 @@ let NAT=null,NSIG="";
 const natOK=()=>!!NATIVE_AD&&NAT!==false;
 function nativeSchedule(){
   if(!NATIVE_AD||!T.length)return;
-  const sig=[S.notif,S.snd,S.sndPre,S.sndA20,S.sndA60,S.sndE10,S.pre,JSON.stringify(S.pm),S.lat,S.lng,S.method,S.asr,LANG_EN,TD].join("|");
+  const sig=[S.notif,S.snd,S.sndPre,S.sndA20,S.sndA60,S.sndE10,S.vol,S.volPre,S.volA20,S.volA60,S.volE10,S.pre,JSON.stringify(S.pm),S.lat,S.lng,S.method,S.asr,LANG_EN,TD].join("|");
   if(sig===NSIG)return;NSIG=sig;
   if(!S.notif){try{NATIVE_AD.schedule({items:[]}).then(()=>{NAT=false}).catch(()=>{})}catch(e){}return}
   const items=[],now=Date.now(),D=[];
@@ -634,14 +658,14 @@ function nativeSchedule(){
   for(let gi=0;gi<=8;gi++){const day=D[gi],nx=D[gi+1];day.tt.forEach((p,i)=>{
     if(!pOn(p.k))return;
     const t=+p.s,base={key:p.k,name:p.n,day:day.dk};
-    if(gi>=1&&t>now+3000)items.push(Object.assign({t,kind:"adhan",sound:S.snd,title:"حان وقت صلاة "+p.n,body:"لا تنسَ تسجيل صلاتك 🌿"},base));
+    if(gi>=1&&t>now+3000)items.push(Object.assign({t,kind:"adhan",sound:S.snd,vol:volPct(S.vol)/100,title:"حان وقت صلاة "+p.n,body:"لا تنسَ تسجيل صلاتك 🌿"},base));
     if(gi<=4){
-      if(S.pre>0){const tp=t-S.pre*60000;if(tp>now+3000)items.push(Object.assign({t:tp,kind:"pre",sub:"b",sound:S.sndPre,title:"بقي "+S.pre+" دقيقة على صلاة "+p.n,body:"استعدّ للصلاة 🌙"},base))}
+      if(S.pre>0){const tp=t-S.pre*60000;if(tp>now+3000)items.push(Object.assign({t:tp,kind:"pre",sub:"b",sound:S.sndPre,vol:volPct(S.volPre)/100,title:"بقي "+S.pre+" دقيقة على صلاة "+p.n,body:"استعدّ للصلاة 🌙"},base))}
       const end=i==4?+nx.tt[0].s:+p.e,nm=NAMES[(i+1)%5][1];
       [["a20",t+20*6e4,"مضت 20 دقيقة على دخول وقت "+p.n,"لم تسجل صلاتك بعد 🤍"],
        ["a60",t+60*6e4,"مضت ساعة على دخول وقت "+p.n,"سجل صلاتك أو بادر بأدائها"],
        ["e10",end-10*6e4,i==0?"بقي 10 دقائق على الشروق":"بقي 10 دقائق على دخول وقت "+nm,"لم تسجل صلاة "+p.n+" بعد ⏳"]
-      ].forEach(x=>{if(x[1]>now+3000)items.push(Object.assign({t:x[1],kind:"post",sub:x[0],sound:S["snd"+x[0].toUpperCase()],title:x[2],body:x[3]},base))})
+      ].forEach(x=>{if(x[1]>now+3000)items.push(Object.assign({t:x[1],kind:"post",sub:x[0],sound:S["snd"+x[0].toUpperCase()],vol:volPct(S["vol"+x[0].toUpperCase()])/100,title:x[2],body:x[3]},base))})
     }})}
   try{NATIVE_AD.schedule({items:trObj(items)}).then(r=>{NAT=!!(r&&r.scheduled>0&&r.exact)}).catch(()=>{NAT=false})}catch(e){NAT=false}
 }
@@ -1511,8 +1535,8 @@ $("gear").onclick=()=>{
    '<div class="two" style="margin-top:8px"><input id="la" type="number" step="0.001" value="'+(+d.lat).toFixed(3)+'" placeholder="خط العرض"><input id="ln" type="number" step="0.001" value="'+(+d.lng).toFixed(3)+'" placeholder="خط الطول"></div>'+
    '<div class="row"><label>طريقة الحساب</label></div><select id="mt">'+Object.entries(METHODS).map(([k,v])=>'<option value="'+k+'" '+(d.method==k?"selected":"")+'>'+v[0]+'</option>').join("")+'</select>'+
    '<div class="row"><label>حساب وقت العصر</label></div><select id="as"><option value="std" '+(d.asr!="hanafi"?"selected":"")+'>مالكي · شافعي · حنبلي (أغلب الدول)</option><option value="hanafi" '+(d.asr=="hanafi"?"selected":"")+'>حنفي (الهند - باكستان - بنغلاديش - أفغانستان - كازاخستان - اوزبكستان - تركمنستان)</option></select>'+'<div class="row"><label>نظام عرض الوقت</label></div><select id="tf"><option value="24" '+(d.tf=="24"?"selected":"")+'>نظام 24 ساعة</option><option value="12" '+(d.tf=="12"?"selected":"")+'>نظام 12 ساعة</option><option value="auto" '+(d.tf=="auto"?"selected":"")+'>حسب وقت الجهاز</option></select>')+
-    card("snd","🔊","تنبيه وقت الصلاة",(d.notif?((SNDS.find(x=>x[0]==d.snd)||[0,""])[1])+" · مفعّلة":"التنبيهات متوقفة"),'<div class="row"><label>تنبيهات أوقات الصلاة</label><button class="sw '+(d.notif?"on":"")+'" id="nt"></button></div>'+(d.notif?'':'<div class="toast" style="margin-top:0">التنبيهات متوقفة: لن يصدر أي صوت أو إشعار عند دخول وقت الصلاة.</div>')+(d.notif?('<div class="row"><label>صوت التنبيه</label></div><select id="sd">'+SNDS.map(s=>'<option value="'+s[0]+'" '+(d.snd==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.snd=="custom"?'<div class="row"><label>'+(d.sndName?("الملف: "+d.sndName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf" accept="audio/*">':"")+'<button class="btn g pvb'+(PVID=="pv"?" on":"")+'" id="pv" style="margin-top:8px">'+pvLabel(PVID=="pv")+'</button>'+(d.snd!="off"?'<div class="row"><label>تفعيل التنبيه لكل صلاة</label></div>'+NAMES.map(n=>'<div class="row"><label>'+n[1]+'</label><button class="sw '+((d.pm||{})[n[0]]!==false?"on":"")+'" id="pm_'+n[0]+'"></button></div>').join(""):"")):""))+
-    card("pre","⏰","تنبيهات قبل الصلاة وعدم التسجيل",(d.pre?d.pre+" دقيقة قبل الصلاة":"بدون تنبيه قبل الصلاة"),'<div class="row"><label>تنبيه قبل الصلاة</label></div><select id="pr">'+[0,5,10,15,20].map(m=>'<option value="'+m+'" '+((d.pre||0)==m?"selected":"")+'>'+(m?m+" دقيقة قبل الصلاة":"بدون")+'</option>').join("")+'</select>'+((d.pre||0)>0?('<div class="row"><label>نغمة التنبيه قبل الصلاة</label></div><select id="sp">'+PRESND.map(s=>'<option value="'+s[0]+'" '+(d.sndPre==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.sndPre=="custom"?'<div class="row"><label>'+(d.sndPreName?("الملف: "+d.sndPreName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf2" accept="audio/*">':"")+'<button class="btn g pvb'+(PVID=="pv2"?" on":"")+'" id="pv2" style="margin-top:8px">'+pvLabel(PVID=="pv2")+'</button>'):"")+postSndUI(d)+'<div class="toast">🔔 تذكير تلقائي إن لم تسجّل الصلاة: بعد 20 دقيقة، بعد ساعة، وقبل انتهاء وقتها بـ 10 دقائق</div>')+
+    card("snd","🔊","تنبيه وقت الصلاة",(d.notif?((SNDS.find(x=>x[0]==d.snd)||[0,""])[1])+" · مفعّلة":"التنبيهات متوقفة"),'<div class="row"><label>تنبيهات أوقات الصلاة</label><button class="sw '+(d.notif?"on":"")+'" id="nt"></button></div>'+(d.notif?'':'<div class="toast" style="margin-top:0">التنبيهات متوقفة: لن يصدر أي صوت أو إشعار عند دخول وقت الصلاة.</div>')+(d.notif?('<div class="row"><label>صوت التنبيه</label></div><select id="sd">'+SNDS.map(s=>'<option value="'+s[0]+'" '+(d.snd==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.snd=="custom"?'<div class="row"><label>'+(d.sndName?("الملف: "+d.sndName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf" accept="audio/*">':"")+(d.snd!="off"?volUI("vl_snd",volPct(d.vol)):"")+'<button class="btn g pvb'+(PVID=="pv"?" on":"")+'" id="pv" style="margin-top:8px">'+pvLabel(PVID=="pv")+'</button>'+(d.snd!="off"?'<div class="row"><label>تفعيل التنبيه لكل صلاة</label></div>'+NAMES.map(n=>'<div class="row"><label>'+n[1]+'</label><button class="sw '+((d.pm||{})[n[0]]!==false?"on":"")+'" id="pm_'+n[0]+'"></button></div>').join(""):"")):""))+
+    card("pre","⏰","تنبيهات قبل الصلاة وعدم التسجيل",(d.pre?d.pre+" دقيقة قبل الصلاة":"بدون تنبيه قبل الصلاة"),'<div class="row"><label>تنبيه قبل الصلاة</label></div><select id="pr">'+[0,5,10,15,20].map(m=>'<option value="'+m+'" '+((d.pre||0)==m?"selected":"")+'>'+(m?m+" دقيقة قبل الصلاة":"بدون")+'</option>').join("")+'</select>'+((d.pre||0)>0?('<div class="row"><label>نغمة التنبيه قبل الصلاة</label></div><select id="sp">'+PRESND.map(s=>'<option value="'+s[0]+'" '+(d.sndPre==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.sndPre=="custom"?'<div class="row"><label>'+(d.sndPreName?("الملف: "+d.sndPreName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf2" accept="audio/*">':"")+(d.sndPre!="off"?volUI("vl_pre",volPct(d.volPre)):"")+'<button class="btn g pvb'+(PVID=="pv2"?" on":"")+'" id="pv2" style="margin-top:8px">'+pvLabel(PVID=="pv2")+'</button>'):"")+postSndUI(d)+'<div class="toast">🔔 تذكير تلقائي إن لم تسجّل الصلاة: بعد 20 دقيقة، بعد ساعة، وقبل انتهاء وقتها بـ 10 دقائق</div>')+
     card("bg","📱",NATIVE_AD?"الأذونات":"التشغيل في الخلفية",(d.ka!==false?"التشغيل في الخلفية مفعّل":"التشغيل في الخلفية متوقف"),'<div class="row"><label>إبقاء التنبيه يعمل في الخلفية</label><button class="sw '+(d.ka!==false?"on":"")+'" id="kab"></button></div><div class="toast">يشغّل صوتاً صامتاً غير مسموع ليبقى المتصفح نشطاً وقت الأذان (قد يظهر إشعار وسائط، ويستهلك بطارية أكثر قليلاً)</div>'+(NATIVE_AD?'<div class="row"><label>إيقاف الصوت بقلب الجوال على وجهه</label><button class="sw '+(d.flip!==false?"on":"")+'" id="flp"></button></div><div class="toast" style="margin-top:0">عند قلب الهاتف على وجهه يتوقف الأذان ونغمات التنبيه فوراً.</div>':"")+(NATIVE_AD?'<div class="row"><label>صلاحيات الأذان على أندرويد</label></div><div class="toast" style="margin-top:0">فعّلها ليظهر الأذان فوق التطبيقات والشاشة المقفلة.</div><div id="pmx" class="pmx">جارٍ قراءة الحالة…</div>':""))+
     (NATIVE_AD?card("upd","⬆️",qT("التحديثات","Updates"),updSum(),updBody()):"")+
     '<div class="sec">البيانات</div>'+(d._rc?'<div class="toast" style="color:var(--bad);font-weight:700">⚠️ سيتم حذف كل سجل الصلوات نهائياً. للتأكيد اكتب كلمة «حذف» ثم اضغط تأكيد.</div><input id="rsw" type="text" autocomplete="off" placeholder="اكتب: حذف" style="margin-top:8px"><div class="two" style="margin-top:8px"><button class="btn dng cf" id="rst2" style="margin-top:0;opacity:.45" disabled>تأكيد الحذف</button><button class="btn g" id="rsx" style="margin-top:0">إلغاء</button></div>':'<button class="btn dng" id="rst" style="margin-top:0">🗑 حذف وتصفير سجل الصلوات السابقة</button>')+'<div class="toast">يحذف كل ما سجّلته من الصلوات السابقة والفائتة والنقاط ليبدأ العدّ من الصفر. إعداداتك لا تتغيّر، ولا يمكن التراجع.</div>'+
@@ -1524,9 +1548,9 @@ $("gear").onclick=()=>{
   };
   draw();
   const sh=$("sheet");
-  const grab=()=>{pgrab();const c=$("ct");if(!c)return;d.lat=+$("la").value||d.lat;d.lng=+$("ln").value||d.lng;d.method=$("mt").value;d.asr=$("as").value;d.tf=$("tf").value;if($("sd"))d.snd=$("sd").value;if($("sp"))d.sndPre=$("sp").value;PSUB.forEach(([s,K])=>{if($("sp_"+s))d["snd"+K]=$("sp_"+s).value});d.pre=+$("pr").value;if(c.value!="_"){d.city=c.value}const c0=CITIES[d.city];if(c0&&(Math.abs(c0[0]-d.lat)>0.0005||Math.abs(c0[1]-d.lng)>0.0005))d.city="موقع مخصص";}
-  sh.oninput=e=>{if(e.target.id=="rsw"){const ok=/^(حذف|delete)$/i.test(e.target.value.trim()),bt=$("rst2");if(bt){bt.disabled=!ok;bt.style.opacity=ok?1:.45}}};
-  sh.onchange=async e=>{if(e.target.id=="pf_cal"){S.cal=e.target.value;save();try{hist();stats();render()}catch(err){}return}if(e.target.id=="pf_lg"){S.lang=e.target.value;save();location.reload();return}if(e.target.id=="pf_th"){S.theme=e.target.value;d.theme=S.theme;applyTheme(S.theme);save();return}if(e.target.id=="pr"){grab();if(!d.pre&&PVID=="pv2")stopSound();draw();return}if(e.target.id=="sd"){grab();draw();return}if(e.target.id=="sp"||e.target.id.slice(0,3)=="sp_"){grab();draw();return}if(e.target.id.slice(0,3)=="sf_"){const sb=e.target.id.slice(3),q=PSUB.find(x=>x[0]==sb);const f=e.target.files[0];if(!f||!q)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd"+sb,f);d["snd"+q[1]+"Name"]=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf2"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("sndpre",f);d.sndPreName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd",f);d.sndName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="mt"||e.target.id=="as"){grab();d.mAuto=false;return}if(e.target.id=="ct"){const v=e.target.value;if(v!="_"){grab();const c=CITIES[v];d.city=v;d.lat=c[0];d.lng=c[1];d.mode="manual";const df=ccDefaults(CITY_CC[v]);if(df){d.method=df.method;d.asr=df.asr;d.mAuto=true}draw()}}};
+  const grab=()=>{pgrab();const c=$("ct");if(!c)return;d.lat=+$("la").value||d.lat;d.lng=+$("ln").value||d.lng;d.method=$("mt").value;d.asr=$("as").value;d.tf=$("tf").value;if($("sd"))d.snd=$("sd").value;if($("sp"))d.sndPre=$("sp").value;PSUB.forEach(([s,K])=>{if($("sp_"+s))d["snd"+K]=$("sp_"+s).value});if($("vl_snd"))d.vol=volPct(+$("vl_snd").value);if($("vl_pre"))d.volPre=volPct(+$("vl_pre").value);PSUB.forEach(([s,K])=>{if($("vl_"+s))d["vol"+K]=volPct(+$("vl_"+s).value)});d.pre=+$("pr").value;if(c.value!="_"){d.city=c.value}const c0=CITIES[d.city];if(c0&&(Math.abs(c0[0]-d.lat)>0.0005||Math.abs(c0[1]-d.lng)>0.0005))d.city="موقع مخصص";}
+  sh.oninput=e=>{if(e.target.classList&&e.target.classList.contains("vlr")){volSlide(e.target,d);return}if(e.target.id=="rsw"){const ok=/^(حذف|delete)$/i.test(e.target.value.trim()),bt=$("rst2");if(bt){bt.disabled=!ok;bt.style.opacity=ok?1:.45}}};
+  sh.onchange=async e=>{if(e.target.classList&&e.target.classList.contains("vlr")){volRelease();return}if(e.target.id=="pf_cal"){S.cal=e.target.value;save();try{hist();stats();render()}catch(err){}return}if(e.target.id=="pf_lg"){S.lang=e.target.value;save();location.reload();return}if(e.target.id=="pf_th"){S.theme=e.target.value;d.theme=S.theme;applyTheme(S.theme);save();return}if(e.target.id=="pr"){grab();if(!d.pre&&PVID=="pv2")stopSound();draw();return}if(e.target.id=="sd"){grab();draw();return}if(e.target.id=="sp"||e.target.id.slice(0,3)=="sp_"){grab();draw();return}if(e.target.id.slice(0,3)=="sf_"){const sb=e.target.id.slice(3),q=PSUB.find(x=>x[0]==sb);const f=e.target.files[0];if(!f||!q)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd"+sb,f);d["snd"+q[1]+"Name"]=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf2"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("sndpre",f);d.sndPreName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd",f);d.sndName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="mt"||e.target.id=="as"){grab();d.mAuto=false;return}if(e.target.id=="ct"){const v=e.target.value;if(v!="_"){grab();const c=CITIES[v];d.city=v;d.lat=c[0];d.lng=c[1];d.mode="manual";const df=ccDefaults(CITY_CC[v]);if(df){d.method=df.method;d.asr=df.asr;d.mAuto=true}draw()}}};
   sh.onclick=async ev=>{
     const id=ev.target.id;
     if(ev.target.closest("#bkx")){bkExport();return}
@@ -1551,7 +1575,7 @@ $("gear").onclick=()=>{
     if(id=="gl"){grab();$("ts").textContent="جارٍ تحديد الموقع…";
       if(!navigator.geolocation){$("ts").textContent="المتصفح لا يدعم تحديد الموقع، أدخل الإحداثيات يدوياً.";return}
       navigator.geolocation.getCurrentPosition(p=>{d.lat=p.coords.latitude;d.lng=p.coords.longitude;d.city="موقعي الحالي";d.mode="auto";d.locName="";draw();$("ts").textContent="تم تحديد الموقع ✓ — جارٍ تحديد اسم المدينة…";const la=d.lat,lo=d.lng;locName(la,lo).then(n=>{if(d.lat!==la||d.lng!==lo)return;d.locName=n;const df=ccDefaults(LOC_CC);if(df&&d.mAuto!==false&&$("ts")){d.method=df.method;d.asr=df.asr;d.mAuto=true;draw()}if($("ts"))$("ts").textContent="تم تحديد الموقع ✓"+(n?" · 📍 "+n:"")})},()=>{$("ts").textContent="تعذّر تحديد الموقع، اختر مدينة أو أدخل الإحداثيات يدوياً."},{timeout:10000})}
-    if(id=="sv"){grab();const pe_=profErr();if(pe_){d.open=Object.assign({},d.open,{prof:true});draw();const t=$("pf_ts");if(t){t.textContent=pe_;t.style.color="var(--bad)";t.style.fontWeight="700";t.scrollIntoView({block:"center"})}return}Object.assign(S,{prof:d.prof,mode:d.mode,city:d.city,lat:d.lat,lng:d.lng,method:d.method,asr:d.asr,tf:d.tf,snd:d.snd,sndName:d.sndName,sndPre:d.sndPre,sndPreName:d.sndPreName,pre:d.pre,notif:d.notif,ka:d.ka,flip:d.flip,pm:d.pm,sndA20:d.sndA20,sndA20Name:d.sndA20Name,sndA60:d.sndA60,sndA60Name:d.sndA60Name,sndE10:d.sndE10,sndE10Name:d.sndE10Name,locName:d.locName,mAuto:d.mAuto});if(!CITIES[S.city]&&S.city!="موقعي الحالي")S.city="موقع مخصص";save();TD="";closeSheet();render();kaSync(true);if(S.notif)showUb();else hideUb()}
+    if(id=="sv"){grab();const pe_=profErr();if(pe_){d.open=Object.assign({},d.open,{prof:true});draw();const t=$("pf_ts");if(t){t.textContent=pe_;t.style.color="var(--bad)";t.style.fontWeight="700";t.scrollIntoView({block:"center"})}return}Object.assign(S,{prof:d.prof,mode:d.mode,city:d.city,lat:d.lat,lng:d.lng,method:d.method,asr:d.asr,tf:d.tf,snd:d.snd,sndName:d.sndName,sndPre:d.sndPre,sndPreName:d.sndPreName,pre:d.pre,notif:d.notif,ka:d.ka,flip:d.flip,vol:d.vol,volPre:d.volPre,volA20:d.volA20,volA60:d.volA60,volE10:d.volE10,pm:d.pm,sndA20:d.sndA20,sndA20Name:d.sndA20Name,sndA60:d.sndA60,sndA60Name:d.sndA60Name,sndE10:d.sndE10,sndE10Name:d.sndE10Name,locName:d.locName,mAuto:d.mAuto});if(!CITIES[S.city]&&S.city!="موقعي الحالي")S.city="موقع مخصص";save();TD="";closeSheet();render();kaSync(true);if(S.notif)showUb();else hideUb()}
   };
 };
 /* تصفّح الأيام السابقة في الصفحة الرئيسية: السحب لليسار = اليوم السابق، ولليمين = العودة نحو اليوم (عرض فقط) */
