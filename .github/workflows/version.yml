@@ -1,0 +1,37 @@
+name: Auto Version
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next version
+        run: |
+          git fetch --tags
+          LAST=$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then
+            NEW="1.0.0"
+          else
+            IFS='.' read -r MA MI PA <<< "$LAST"
+            NEW="$MA.$MI.$((PA+1))"
+          fi
+          echo "NEW=$NEW" >> $GITHUB_ENV
+          git tag $NEW
+          git push origin $NEW
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.NEW }}
+          name: ${{ env.NEW }}
+          generate_release_notes: true
