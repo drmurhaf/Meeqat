@@ -243,6 +243,7 @@ jobs:
                               in.putExtra("day", o.optString("day"));
                               in.putExtra("title", o.optString("title"));
                               in.putExtra("body", o.optString("body"));
+                              in.putExtra("vol", (float) o.optDouble("vol", 1.0));
                               PendingIntent pi = PendingIntent.getBroadcast(c, code, in, flags());
                               if ("adhan".equals(kind)) {
                                   PendingIntent show = PendingIntent.getActivity(c, code, new Intent(c, MainActivity.class), flags());
@@ -366,6 +367,7 @@ jobs:
               private SensorManager sm;
               private boolean flipArmed = false;
               private long faceDownSince = 0;
+              private float vol = 1f;
 
               @Override
               public IBinder onBind(Intent intent) {
@@ -403,6 +405,8 @@ jobs:
                   String day = str(i, "day");
                   String title = str(i, "title");
                   String body = str(i, "body");
+                  float vv = i.getFloatExtra("vol", 1f);
+                  vol = (vv >= 0.05f && vv <= 1f) ? vv : 1f;
                   if (kind.isEmpty()) kind = "adhan";
                   if (title.isEmpty()) title = "حان وقت صلاة " + name;
                   boolean isAdhan = "adhan".equals(kind);
@@ -502,6 +506,7 @@ jobs:
                           Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
                           mp.setDataSource(this, u);
                       }
+                      mp.setVolume(vol, vol);
                       mp.setOnCompletionListener(m -> stopAll());
                       mp.setOnErrorListener((m, what, extra) -> {
                           stopAll();
