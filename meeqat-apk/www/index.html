@@ -247,6 +247,21 @@ header{padding:4px 0}
 /* التحديثات (GitHub Releases) */
 .gw .udot{position:absolute;top:-3px;inset-inline-end:-3px;width:14px;height:14px;border-radius:50%;background:#ef4444;border:2px solid var(--bg);display:none;pointer-events:none;z-index:7}
 .gw .udot.on{display:block}
+/* نافذة «ما الجديد» */
+.wn{position:fixed;inset:0;z-index:75;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .25s}
+.wn.on{opacity:1}
+.wnc{background:var(--bg);color:var(--tx);width:100%;max-width:420px;max-height:82vh;border-radius:22px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;transform:translateY(12px);transition:transform .25s}
+.wn.on .wnc{transform:none}
+.wnh{padding:18px 18px 14px;text-align:center;background:linear-gradient(160deg,#0b5d49,#04382c);color:#fff}
+.wnh h2{margin:8px 0 0;font-size:20px}
+.wnv{display:inline-block;background:rgba(227,192,122,.18);color:#e3c07a;border:1px solid rgba(227,192,122,.45);border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
+.wnb{padding:14px 18px;overflow:auto;font-size:14px;line-height:1.8;word-break:break-word}
+.wnb h4{margin:10px 0 4px;font-size:15px;color:var(--ac)}
+.wnb h4:first-child{margin-top:0}
+.wnb p{margin:4px 0}
+.wnb .li{display:flex;gap:8px;margin:3px 0}
+.wnb .li i{flex:none;font-style:normal;color:var(--ac2)}
+.wnf{padding:4px 16px calc(14px + env(safe-area-inset-bottom,0px))}
 .upn{margin:8px 0 0;padding:10px 12px;background:var(--soft);color:var(--tx);border-radius:12px;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;max-height:170px;overflow:auto}
 .pic{display:block;flex:none}
 .rp-i{display:flex;align-items:center}
@@ -806,6 +821,68 @@ function updPaint(){
   if(n){if(rel&&rel.notes){n.textContent=rel.notes;n.style.display="block"}else n.style.display="none"}
   if(bd){bd.style.display=rel?"":"none";if(bd.parentElement)bd.parentElement.style.gridTemplateColumns=rel?"":"1fr"}
   if(bc){bc.disabled=USTAT=="busy";bc.style.opacity=USTAT=="busy"?".6":""}
+}
+/* ===== نافذة «ما الجديد»: تظهر مرة واحدة عند أول تشغيل بعد التثبيت أو بعد التحديث لإصدار جديد، وتعرض نفس ملاحظات الإصدار المكتوبة في GitHub Releases ===== */
+const WN_KEY="salat_wn_seen";
+const wnSeen=()=>{try{return Number(localStorage.getItem(WN_KEY))||0}catch(e){return 0}};
+const wnMark=c=>{try{localStorage.setItem(WN_KEY,String(c))}catch(e){}};
+/* ملاحظات الإصدار المثبّت حالياً: الوسم في GitHub هو v + رقم البناء */
+async function wnFetch(code){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),10000);
+  try{
+    const r=await fetch("https://api.github.com/repos/"+UPD_REPO+"/releases/tags/v"+code,{headers:{Accept:"application/vnd.github+json"},signal:ctl.signal,cache:"no-store"});
+    if(r.status===404)return{none:true};
+    if(!r.ok)throw new Error("http "+r.status);
+    const j=await r.json();
+    return{notes:String(j.body||"").trim().slice(0,4000)};
+  }finally{clearTimeout(t)}
+}
+/* تنسيق خفيف آمن لنص GitHub: عناوين # ونقاط - و * وخط عريض ** */
+function wnHtml(s){
+  const inl=t=>updEsc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+  return String(s).replace(/\r/g,"").split("\n").map(l=>{
+    l=l.replace(/\s+$/,"");
+    if(!l.trim()||/^\s*([-*_])\1{2,}\s*$/.test(l))return"";
+    let m;
+    if((m=l.match(/^\s*#{1,6}\s+(.*)$/)))return'<h4 dir="auto">'+inl(m[1])+'</h4>';
+    if((m=l.match(/^\s*[-*•]\s+(.*)$/)))return'<div class="li" dir="auto"><i>•</i><span>'+inl(m[1])+'</span></div>';
+    return'<p dir="auto">'+inl(l)+'</p>';
+  }).join("");
+}
+function wnClose(code){
+  wnMark(code);
+  const w=document.getElementById("wn");if(!w)return;
+  w.classList.remove("on");setTimeout(()=>{try{w.remove()}catch(e){}},280);
+}
+function wnShow(code,notes){
+  const old=document.getElementById("wn");if(old)old.remove();
+  const w=document.createElement("div");w.id="wn";w.className="wn";
+  w.innerHTML='<div class="wnc" role="dialog" aria-modal="true"><div class="wnh"><span class="wnv" dir="ltr">V'+updEsc(VNAME(code))+'</span><h2>'+qT("ما الجديد","What's new")+'</h2></div><div class="wnb">'+wnHtml(notes)+'</div><div class="wnf"><button class="btn" id="wnx" type="button">'+qT("حسناً","Got it")+'</button></div></div>';
+  document.body.appendChild(w);
+  document.getElementById("wnx").onclick=()=>wnClose(code);
+  w.onclick=e=>{if(e.target===w)wnClose(code)};
+  requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("on")));
+}
+let WNBUSY=false,WNTRY=0,WNR=null;
+async function wnAuto(){
+  if(WNBUSY||!NATIVE_AD)return;
+  const cur=await updCur();
+  if(cur==null||!(cur>0)||wnSeen()===cur)return;
+  WNBUSY=true;
+  try{
+    const r=(WNR&&WNR.c===cur)?WNR.r:await wnFetch(cur);
+    WNR={c:cur,r};
+    /* لا يوجد Release لهذا البناء أو بلا ملاحظات: لا شيء لعرضه */
+    if(r.none||!r.notes){wnMark(cur);return}
+    /* لا نقاطع نافذة الأذان أو نافذة مفتوحة: نعيد المحاولة بعد قليل */
+    const ov=document.getElementById("ov"),aw=document.getElementById("aw");
+    if((ov&&ov.classList.contains("on"))||(aw&&aw.classList.contains("on"))){
+      if(WNTRY++<6)setTimeout(()=>{try{wnAuto()}catch(e){}},8000);
+      return;
+    }
+    wnShow(cur,r.notes);
+  }catch(e){/* بلا إنترنت أو خطأ مؤقت: لا نسجّل المشاهدة فتتكرر المحاولة عند الفتح التالي */}
+  finally{WNBUSY=false}
 }
 /* ===== نسخة احتياطية محلية: حفظ واستيراد ===== */
 function bkToast(msg){
@@ -1765,7 +1842,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){try{ensur
 if(NATIVE_AD)setInterval(()=>{try{NATIVE_AD.state().then(st=>{const w=document.getElementById("aw"),open=!!(w&&w.classList.contains("on"));
   if(st&&st.playing){if(!open&&st.key!==NDIS){const p=T.find(x=>x.k===st.key);if(p)showAdhan(p,S.snd,true)}}
   else{NDIS="";if(open&&NATWIN)closeAdhan(false)}}).catch(()=>{})}catch(e){}},1000);
-if(NATIVE_AD)updCur().then(()=>{const e=document.getElementById("splv");if(e&&UCUR>82){e.textContent="V"+VNAME(UCUR);e.classList.add("on")}}).catch(()=>{});setTimeout(()=>{const p=document.getElementById("spl");if(p){p.classList.add("off");setTimeout(()=>p.remove(),700)}},1100);if(NATIVE_AD)setTimeout(()=>{try{ensureNotifPerm()}catch(e){}},2500);if(NATIVE_AD){updCur().then(()=>{updDot();updBubble()}).catch(()=>{});setTimeout(()=>{try{updAuto(true)}catch(e){}},1200);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{updAuto()}catch(e){}},1500)})}render();if(S.notif)showUb();setInterval(tick,1000);document.addEventListener("click",()=>{try{ac().resume()}catch(e){}});
+if(NATIVE_AD)updCur().then(()=>{const e=document.getElementById("splv");if(e&&UCUR>82){e.textContent="V"+VNAME(UCUR);e.classList.add("on")}}).catch(()=>{});setTimeout(()=>{const p=document.getElementById("spl");if(p){p.classList.add("off");setTimeout(()=>p.remove(),700)}},1100);if(NATIVE_AD)setTimeout(()=>{try{ensureNotifPerm()}catch(e){}},2500);if(NATIVE_AD){updCur().then(()=>{updDot();updBubble()}).catch(()=>{});setTimeout(()=>{try{updAuto(true)}catch(e){}},1200);setTimeout(()=>{try{wnAuto()}catch(e){}},2300);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{updAuto()}catch(e){}},1500)})}render();if(S.notif)showUb();setInterval(tick,1000);document.addEventListener("click",()=>{try{ac().resume()}catch(e){}});
 if(S.mode=="auto"&&navigator.geolocation){try{navigator.geolocation.getCurrentPosition(p=>{S.lat=p.coords.latitude;S.lng=p.coords.longitude;S.city="موقعي الحالي";save();TD="";render();locName(S.lat,S.lng).then(n=>{S.locName=n;if(S.mAuto){const df=ccDefaults(LOC_CC);if(df){S.method=df.method;S.asr=df.asr}}save();TD="";render()})},()=>{},{timeout:8000})}catch(e){}}
 </script>
 </body>
