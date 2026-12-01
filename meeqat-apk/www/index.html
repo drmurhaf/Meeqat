@@ -262,6 +262,9 @@ header{padding:4px 0}
 .wnb .li{display:flex;gap:8px;margin:3px 0}
 .wnb .li i{flex:none;font-style:normal;color:var(--ac2)}
 .wnf{padding:4px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+/* قسم دعم التطبيق (Ko-fi) */
+.kfn{font-size:14px;line-height:1.8;color:var(--tx);margin:2px 0 6px}
+.btn.kf{background:var(--ac2);color:#04382c;margin-top:4px}
 .upn{margin:8px 0 0;padding:10px 12px;background:var(--soft);color:var(--tx);border-radius:12px;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;max-height:170px;overflow:auto}
 .pic{display:block;flex:none}
 .rp-i{display:flex;align-items:center}
@@ -884,6 +887,12 @@ async function wnAuto(){
   }catch(e){/* بلا إنترنت أو خطأ مؤقت: لا نسجّل المشاهدة فتتكرر المحاولة عند الفتح التالي */}
   finally{WNBUSY=false}
 }
+/* ===== دعم التطبيق عبر Ko-fi ===== */
+const KOFI_URL="https://ko-fi.com/meeqat";
+function kofiBody(){
+  return '<div class="kfn">'+qT("ميقات تطبيق مجاني وسيبقى دائماً — إذا ساعدك في رحلتك مع الصلاة يمكنك دعمنا:","Meeqat is free and will always stay free — if it has helped you on your prayer journey, you can support us:")+'</div><button class="btn kf" id="kofi" type="button">☕ '+qT("اشتر لنا قهوة","Buy us a coffee")+'</button>';
+}
+function kofiOpen(){try{window.open(KOFI_URL,"_blank")}catch(e){try{location.href=KOFI_URL}catch(e2){}}}
 /* ===== نسخة احتياطية محلية: حفظ واستيراد ===== */
 function bkToast(msg){
   let t=document.getElementById("bkt");if(!t){t=document.createElement("div");t.id="bkt";t.className="bkt";document.body.appendChild(t)}
@@ -1640,6 +1649,7 @@ $("gear").onclick=()=>{
     card("snd","🔊","تنبيه وقت الصلاة",(d.notif?((SNDS.find(x=>x[0]==d.snd)||[0,""])[1])+" · مفعّلة":"التنبيهات متوقفة"),'<div class="row"><label>تنبيهات أوقات الصلاة</label><button class="sw '+(d.notif?"on":"")+'" id="nt"></button></div>'+(d.notif?'':'<div class="toast" style="margin-top:0">التنبيهات متوقفة: لن يصدر أي صوت أو إشعار عند دخول وقت الصلاة.</div>')+(d.notif?('<div class="row"><label>صوت التنبيه</label></div><select id="sd">'+SNDS.map(s=>'<option value="'+s[0]+'" '+(d.snd==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.snd=="custom"?'<div class="row"><label>'+(d.sndName?("الملف: "+d.sndName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf" accept="audio/*">':"")+(d.snd!="off"?volUI("vl_snd",volPct(d.vol)):"")+'<button class="btn g pvb'+(PVID=="pv"?" on":"")+'" id="pv" style="margin-top:8px">'+pvLabel(PVID=="pv")+'</button>'+(d.snd!="off"?'<div class="row"><label>تفعيل التنبيه لكل صلاة</label></div>'+NAMES.map(n=>'<div class="row"><label>'+n[1]+'</label><button class="sw '+((d.pm||{})[n[0]]!==false?"on":"")+'" id="pm_'+n[0]+'"></button></div>').join(""):"")):""))+
     card("pre","⏰","تنبيهات قبل الصلاة وعدم التسجيل",(d.pre?d.pre+" دقيقة قبل الصلاة":"بدون تنبيه قبل الصلاة"),'<div class="row"><label>تنبيه قبل الصلاة</label></div><select id="pr">'+[0,5,10,15,20].map(m=>'<option value="'+m+'" '+((d.pre||0)==m?"selected":"")+'>'+(m?m+" دقيقة قبل الصلاة":"بدون")+'</option>').join("")+'</select>'+((d.pre||0)>0?('<div class="row"><label>نغمة التنبيه قبل الصلاة</label></div><select id="sp">'+PRESND.map(s=>'<option value="'+s[0]+'" '+(d.sndPre==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.sndPre=="custom"?'<div class="row"><label>'+(d.sndPreName?("الملف: "+d.sndPreName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf2" accept="audio/*">':"")+(d.sndPre!="off"?volUI("vl_pre",volPct(d.volPre)):"")+'<button class="btn g pvb'+(PVID=="pv2"?" on":"")+'" id="pv2" style="margin-top:8px">'+pvLabel(PVID=="pv2")+'</button>'):"")+postSndUI(d)+'<div class="toast">🔔 تذكير تلقائي إن لم تسجّل الصلاة: بعد 20 دقيقة، بعد ساعة، وقبل انتهاء وقتها بـ 10 دقائق</div>')+
     card("bg","📱",NATIVE_AD?"الأذونات":"التشغيل في الخلفية",(d.ka!==false?"التشغيل في الخلفية مفعّل":"التشغيل في الخلفية متوقف"),'<div class="row"><label>إبقاء التنبيه يعمل في الخلفية</label><button class="sw '+(d.ka!==false?"on":"")+'" id="kab"></button></div><div class="toast">يشغّل صوتاً صامتاً غير مسموع ليبقى المتصفح نشطاً وقت الأذان (قد يظهر إشعار وسائط، ويستهلك بطارية أكثر قليلاً)</div>'+(NATIVE_AD?'<div class="row"><label>إيقاف الصوت بقلب الجوال على وجهه</label><button class="sw '+(d.flip!==false?"on":"")+'" id="flp"></button></div><div class="toast" style="margin-top:0">عند قلب الهاتف على وجهه يتوقف الأذان ونغمات التنبيه فوراً.</div>':"")+(NATIVE_AD?'<div class="row"><label>صلاحيات الأذان على أندرويد</label></div><div class="toast" style="margin-top:0">فعّلها ليظهر الأذان فوق التطبيقات والشاشة المقفلة.</div><div id="pmx" class="pmx">جارٍ قراءة الحالة…</div>':""))+
+    card("don","☕",qT("ادعم ميقات","Support Meeqat"),qT("اشتر لنا قهوة","Buy us a coffee"),kofiBody())+
     (NATIVE_AD?card("upd","⬆️",qT("التحديثات","Updates"),updSum(),updBody()):"")+
     '<div class="sec">البيانات</div>'+(d._rc?'<div class="toast" style="color:var(--bad);font-weight:700">⚠️ سيتم حذف كل سجل الصلوات نهائياً. للتأكيد اكتب كلمة «حذف» ثم اضغط تأكيد.</div><input id="rsw" type="text" autocomplete="off" placeholder="اكتب: حذف" style="margin-top:8px"><div class="two" style="margin-top:8px"><button class="btn dng cf" id="rst2" style="margin-top:0;opacity:.45" disabled>تأكيد الحذف</button><button class="btn g" id="rsx" style="margin-top:0">إلغاء</button></div>':'<button class="btn dng" id="rst" style="margin-top:0">🗑 حذف وتصفير سجل الصلوات السابقة</button>')+'<div class="toast">يحذف كل ما سجّلته من الصلوات السابقة والفائتة والنقاط ليبدأ العدّ من الصفر. إعداداتك لا تتغيّر، ولا يمكن التراجع.</div>'+
     '<div class="vb" id="vb"></div></div></div><div class="fs-f"><div class="fs-in"><button class="btn" id="sv">حفظ التغييرات</button></div></div>');
@@ -1660,7 +1670,7 @@ $("gear").onclick=()=>{
     const hd=ev.target.closest(".cd-h");if(hd){const k=hd.dataset.c;d.open=Object.assign({},d.open);d.open[k]=!d.open[k];hd.parentElement.classList.toggle("open",!!d.open[k]);return}
     const ps=ev.target.closest("[data-ps]");if(ps&&NATIVE_AD){try{NATIVE_AD.openSettings({type:ps.dataset.ps}).catch(()=>{})}catch(e){}return}
     if(id=="psr"){permFill();return}
-    if(id=="upc"){updManual();return}if(id=="upd"){updDownload(updPending());return}
+    if(id=="upc"){updManual();return}if(id=="upd"){updDownload(updPending());return}if(ev.target.closest("#kofi")){kofiOpen();return}
     if(id=="pv"||id=="pv2"||id.slice(0,3)=="pv_"){
       if(PVID==id){stopSound();if(id=="pv")closeAdhan(false);return}
       grab();
