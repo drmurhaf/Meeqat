@@ -1003,6 +1003,7 @@ jobs:
           import android.graphics.Color;
           import android.os.Build;
           import android.os.SystemClock;
+          import android.view.View;
           import android.widget.RemoteViews;
           import org.json.JSONArray;
           import org.json.JSONObject;
@@ -1047,6 +1048,20 @@ jobs:
                       JSONObject root = new JSONObject(c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("data", "{}"));
                       JSONArray items = root.optJSONArray("items");
                       int idx = -1;
+                      long[] cur = current(root, now);
+                      if (cur != null) {
+                          String nxl = root.optString("next", "الصلاة القادمة");
+                          String pre = "الصلاة القادمة".equals(nxl) ? "صلاة " : "Prayer ";
+                          rv.setViewVisibility(R.id.w_cur_row, View.VISIBLE);
+                          rv.setTextViewText(R.id.w_cur_name, pre + items.getJSONObject((int) cur[2]).optString("n"));
+                          rv.setChronometer(R.id.w_cur_cd, SystemClock.elapsedRealtime() - (now - cur[0]), "+%s", true);
+                          if (Build.VERSION.SDK_INT >= 24) {
+                              rv.setChronometerCountDown(R.id.w_cur_cd, false);
+                          }
+                          rv.setTextColor(R.id.w_cur_cd, now - cur[0] >= 3600000L ? Color.parseColor("#F97316") : Color.parseColor("#F6E3B4"));
+                      } else {
+                          rv.setViewVisibility(R.id.w_cur_row, View.GONE);
+                      }
                       if (items != null) {
                           for (int i = 0; i < items.length(); i++) {
                               if (items.getJSONObject(i).getLong("t") > now) {
@@ -1094,6 +1109,45 @@ jobs:
                   scheduleNext(c, nextT);
               }
 
+              static long[] current(JSONObject root, long now) {
+                  try {
+                      JSONArray items = root.optJSONArray("items");
+                      if (items == null) return null;
+                      int i = -1;
+                      for (int k = 0; k < items.length(); k++) {
+                          if (items.getJSONObject(k).getLong("t") <= now) i = k; else break;
+                      }
+                      if (i < 0) return null;
+                      JSONObject it = items.getJSONObject(i);
+                      long start = it.getLong("t");
+                      long end = 0;
+                      String key = it.optString("k");
+                      if ("fajr".equals(key)) {
+                          JSONArray days = root.optJSONArray("days");
+                          if (days != null) {
+                              for (int d = 0; d < days.length(); d++) {
+                                  JSONObject dj = days.getJSONObject(d);
+                                  if (it.optString("d").equals(dj.optString("d"))) end = dj.getLong("t");
+                              }
+                          }
+                      } else if ("isha".equals(key)) {
+                          java.util.Calendar cal = java.util.Calendar.getInstance();
+                          cal.setTimeInMillis(start);
+                          cal.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                          cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                          cal.set(java.util.Calendar.MINUTE, 0);
+                          cal.set(java.util.Calendar.SECOND, 0);
+                          cal.set(java.util.Calendar.MILLISECOND, 0);
+                          end = cal.getTimeInMillis();
+                      } else if (i + 1 < items.length()) {
+                          end = items.getJSONObject(i + 1).getLong("t");
+                      }
+                      if (end <= start || now >= end) return null;
+                      return new long[]{start, end, i};
+                  } catch (Exception e) {
+                      return null;
+                  }
+              }
               static void scheduleNext(Context c, long t) {
                   try {
                       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -1104,6 +1158,16 @@ jobs:
                       if (t <= 0) {
                           t = System.currentTimeMillis() + 24L * 3600L * 1000L;
                       }
+                      try {
+                          JSONObject rt = new JSONObject(c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("data", "{}"));
+                          long nw = System.currentTimeMillis();
+                          long[] cu = current(rt, nw);
+                          if (cu != null) {
+                              if (cu[1] > nw && cu[1] < t) t = cu[1];
+                              long hr = cu[0] + 3600000L;
+                              if (hr > nw && hr < t) t = hr;
+                          }
+                      } catch (Exception e) { }
                       long at = t + 1500L;
                       java.util.Calendar mid = java.util.Calendar.getInstance();
                       mid.add(java.util.Calendar.DAY_OF_YEAR, 1);
@@ -1325,6 +1389,48 @@ jobs:
               android:padding="14dp">
 
               <LinearLayout
+                  android:id="@+id/w_cur_row"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginBottom="4dp"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal"
+                  android:visibility="gone">
+
+                  <TextView
+                      android:id="@+id/w_cur_name"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:background="@drawable/widget_cur_bg"
+                      android:maxLines="1"
+                      android:paddingBottom="2dp"
+                      android:paddingEnd="10dp"
+                      android:paddingStart="10dp"
+                      android:paddingTop="2dp"
+                      android:text="صلاة العصر"
+                      android:textColor="#F6E3B4"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+
+                  <Chronometer
+                      android:id="@+id/w_cur_cd"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginStart="6dp"
+                      android:background="@drawable/widget_cur_bg"
+                      android:layoutDirection="ltr"
+                      android:paddingBottom="2dp"
+                      android:paddingEnd="8dp"
+                      android:paddingStart="8dp"
+                      android:paddingTop="2dp"
+                      android:text="+00:26:03"
+                      android:textColor="#F6E3B4"
+                      android:textDirection="ltr"
+                      android:textSize="12sp"
+                      android:textStyle="bold" />
+              </LinearLayout>
+
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:gravity="center_vertical"
@@ -1513,6 +1619,14 @@ jobs:
                   android:color="#47E3C07A" />
           </shape>
           XML_1
+          cat > $R/drawable/widget_cur_bg.xml <<'XML_8'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#73042820" />
+              <corners android:radius="20dp" />
+          </shape>
+          XML_8
           cat > $R/xml/prayer_widget_info.xml <<'XML_2'
           <?xml version="1.0" encoding="utf-8"?>
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
