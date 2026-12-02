@@ -23,7 +23,7 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 header h1{font-size:20px;margin:0}header small{color:var(--mut);display:block;font-size:13px}
 .ib{background:var(--card);border:1px solid var(--line);color:var(--tx);width:42px;height:42px;border-radius:14px;font-size:18px;cursor:pointer}
 .hero{background:linear-gradient(135deg,#0b5d49,#03241c);color:#fff;border-radius:24px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.hero .l small{opacity:.85;font-size:13px}.hero .l b{display:block;font-size:26px;margin:2px 0}.hero .cd{font-size:20px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.hero .l small{opacity:.85;font-size:13px}.hero .l b{display:block;font-size:19px;margin:2px 0}.hero .cd{font-size:20px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
 .ring{position:relative;width:92px;height:92px;flex:none}.ring svg{transform:rotate(-90deg)}.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.1}
 .ring b{font-size:22px}.ring span{font-size:11px;opacity:.85}
 /* دائرة نقاط اليوم بعد اكتمال اليوم: قابلة للضغط وتختلف حسب النقاط */
@@ -87,6 +87,7 @@ header h1{font-size:20px;margin:0}header small{color:var(--mut);display:block;fo
 input[type=range].vlr{border:0;background:transparent;padding:0;height:30px;accent-color:var(--ac)}.dr .qn{width:62px;padding:6px;text-align:center}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #ov.on{display:flex}
+#ov.blur{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .sheet{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto}
 .sheet h2{margin:0 0 4px;font-size:18px}
 .sheet h2.hx{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -243,6 +244,19 @@ header{padding:4px 0}
 
 /* عداد الصلاة القادمة: بدون خلفية */
 .hero .cd{background:none;border:0;border-radius:0;box-shadow:none;margin:0;overflow:visible;transition:none;padding:0;font-size:24px;font-weight:700;letter-spacing:.5px;line-height:1.2;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.hero .cp{position:absolute;top:12px;left:50px;right:20px;z-index:2;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:0 8px;text-align:right;font-size:min(22px,6vw);font-weight:700;line-height:1.3;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.hero.hcp{padding-top:38px;padding-bottom:8px;min-height:0}
+.hero.hcp .ring{transform:scale(.85);margin:-7px}
+.hero .cp>span{white-space:nowrap}
+.hero .cp .ce{font-size:13px;font-weight:600;direction:ltr;font-variant-numeric:tabular-nums;color:#f6e3b4;background:rgba(4,40,32,.45);border-radius:999px;padding:0 8px;line-height:1.7;text-shadow:none}
+.hero .cp .ce:empty{display:none}
+.hero .cp .ce.late{color:rgb(249,115,22)}
+.hero .cp #cpt{color:#f6e3b4;background:rgba(4,40,32,.45);border-radius:999px;padding:0 14px;line-height:1.35;text-shadow:none}
+.hero .cp #cpt:empty{display:none}
+.hero .cp[hidden]{display:none}
+.hero .l b,.hero .l .cd{display:inline-block;vertical-align:baseline;white-space:nowrap}
+.hero .l small{display:block}
+.hero .l .cd{margin-right:10px;font-size:13px}
 
 /* التحديثات (GitHub Releases) */
 .gw .udot{position:absolute;top:-3px;inset-inline-end:-3px;width:14px;height:14px;border-radius:50%;background:#ef4444;border:2px solid var(--bg);display:none;pointer-events:none;z-index:7}
@@ -346,6 +360,7 @@ header{padding:4px 0}
     <div class="gw"><button class="ib gb" id="gear" aria-label="الإعدادات"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><span class="gt" id="gt">اضغط لتحديد الموقع والتنبيهات</span></div>
   </header>
   <section class="hero">
+    <div class="cp" id="cp" hidden><span id="cpt"></span><span class="ce" id="cpe"></span></div>
     <div class="l"><small id="nl">الصلاة القادمة</small><b id="nn">—</b><div class="cd" id="cd">--:--:--</div></div>
     <div class="ring"><svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="9"/><circle id="rg" cx="46" cy="46" r="38" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="238.8" stroke-dashoffset="238.8"/></svg><div><b id="sc">0</b><span>نقطة اليوم</span></div></div>
     <button class="hq" id="qb" type="button" aria-label="اتجاه القبلة">🧭</button>
@@ -1540,6 +1555,8 @@ async function perPng(d){
   x.fillStyle="rgba(255,255,255,.55)";x.font="400 28px "+FF;x.fillText(qT("تقرير أُنشئ بواسطة تطبيق ميقات","Report created with Meeqat"),W/2,1595);
   return new Promise(res=>cv.toBlob(b=>res(b),"image/png"));
 }
+/* سطر "حان وقت صلاة (الحالية)" أعلى بطاقة الصلاة القادمة: يظهر طوال وقت الصلاة الحالية فقط */
+function curPrayer(now){const e=$("cp");if(!e)return;const a=$("cpt"),b=$("cpe");let i=-1;if(!VD&&T&&T.length)T.forEach((p,j)=>{if(now>=p.s)i=j});const on=i>=0&&now.getTime()<prayEndMs(i),t=on?"صلاة "+T[i].n:"";if(a&&a.dataset.v!==t){a.dataset.v=t;a.textContent=t}if(b){const x=on?Math.max(0,Math.floor((now-T[i].s)/1000)):0,v=on?"+"+[Math.floor(x/3600),Math.floor(x%3600/60),x%60].map(n=>String(n).padStart(2,"0")).join(":"):"";if(b.dataset.v!==v){b.dataset.v=v;b.textContent=v}b.classList.toggle("late",on&&x>=3600)}e.hidden=!on;const h=e.parentNode;if(h&&h.classList)h.classList.toggle("hcp",on)}
 function render(){
   ensure();try{setGreet()}catch(e){}autoMiss();nativeSchedule();nativeDone();nativeOpts();nativeWidget();const now=new Date(),k=key(now),log=S.log[k]||{};
   $("sub").textContent=(VD?vday(now):now).toLocaleDateString(CALLOC(),{weekday:"long",day:"numeric",month:"long"})+" · "+(S.city=="موقعي الحالي"&&S.locName?S.locName:S.city);
@@ -1551,7 +1568,7 @@ function render(){
   const sc=score(VD?key(vday(now)):k);$("sc").textContent=sc;$("rg").style.strokeDashoffset=238.8*(1-Math.max(0,Math.min(1,sc/55)));try{if(VD)ringPast(sc);else ringState(sc,now,log)}catch(e){}
   const nx=T.findIndex(p=>p.s>now);
   const np=nx>=0?T[nx]:TN[0];
-  $("nn").textContent=np.n;$("nl").textContent="الصلاة القادمة · "+fmt(np.s);HN=np.k;setScene(sceneFor(np,now));
+  $("nn").textContent=np.n;$("nl").textContent="الصلاة القادمة · "+fmt(np.s);HN=np.k;setScene(sceneFor(np,now));try{curPrayer(now)}catch(e){}
   hist();stats();qada();try{perAuto()}catch(e){}
   tick();
 }
@@ -1560,7 +1577,7 @@ function tick(){
   if(key(now)!==TD||(NE&&now.getTime()>=NE)){render();return}
   {const ds=now<T[0].sr?0:now<T[1].s?1:2;if(ds!==DS){DS=ds;render();return}}
   const nx=T.find(p=>p.s>now),np=nx||TN[0],ms=np.s-now;
-  if(np.k!==HN){HN=np.k;$("nn").textContent=np.n;$("nl").textContent="الصلاة القادمة · "+fmt(np.s)}setScene(sceneFor(np,now));
+  if(np.k!==HN){HN=np.k;$("nn").textContent=np.n;$("nl").textContent="الصلاة القادمة · "+fmt(np.s)}setScene(sceneFor(np,now));try{curPrayer(now)}catch(e){}
   if(S.notif){T.forEach(p=>{if(!pOn(p.k))return;const k0=key(now),lg=(S.log[k0]||{})[p.k],ev=[];if(S.pre>0)ev.push(["b",-S.pre,"بقي "+S.pre+" دقيقة على صلاة "+p.n,"استعدّ للصلاة 🌙"]);if(0)ev.push(["a",S.post,"مضى "+S.post+" دقيقة على صلاة "+p.n,"إن صلّيتها سجّلها الآن، وإلا فبادر بأدائها 🤍"]);ev.forEach(x=>{const id=k0+p.k+x[0],df=now-(p.s.getTime()+x[1]*60000);if(df>=0&&df<90000&&!S.sent[id]){S.sent[id]=1;save();if(!natOK()){notify(x[2],{body:x[3],silent:true});playSound(S.sndPre,"sndpre")}}})})}
   if(S.notif){const k0=key(now),yk=key(new Date(now.getTime()-864e5)),L=T.map((p,i)=>({p,i,dk:k0,end:i==4?TN[0].s:p.e,nx:NAMES[(i+1)%5][1]}));if(TP&&TP[4])L.push({p:TP[4],i:4,dk:yk,end:T[0].s,nx:NAMES[0][1]});L.forEach(o=>{if(!pOn(o.p.k)||(S.log[o.dk]||{})[o.p.k])return;const ev=[["a20",o.p.s.getTime()+20*60000,"مضت 20 دقيقة على دخول وقت "+o.p.n,"لم تسجل صلاتك بعد 🤍"],["a60",o.p.s.getTime()+60*60000,"مضت ساعة على دخول وقت "+o.p.n,"سجل صلاتك أو بادر بأدائها"],["e10",o.end.getTime()-10*60000,o.i==0?"بقي 10 دقائق على الشروق":"بقي 10 دقائق على دخول وقت "+o.nx,"لم تسجل صلاة "+o.p.n+" بعد ⏳"]];ev.forEach(x=>{const id=o.dk+o.p.k+x[0],df=now-x[1];if(df>=0&&df<90000&&!S.sent[id]){S.sent[id]=1;save();if(!natOK()){notify(x[2],{body:x[3],silent:true});playSound(S["snd"+x[0].toUpperCase()],"snd"+x[0])}}})})}
   const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;
@@ -1569,8 +1586,8 @@ function tick(){
     T.forEach(p=>{if(!pOn(p.k))return;const id=key(now)+p.k,df=now-p.s;if(df>=0&&df<90000&&!S.sent[id]){S.sent[id]=1;save();if(NAT===false||!NATIVE_AD){notify("حان وقت صلاة "+p.n,{body:"لا تنسَ تسجيل صلاتك 🌿",silent:false,vibrate:[400,200,400,200,400]});showAdhan(p,S.snd);playSound(S.snd)}}})}
 }
 const $=s=>document.getElementById(s);
-function openSheet(h){if(typeof qiblaStop=="function")qiblaStop();$("sheet").classList.remove("full");$("ov").classList.remove("full");$("sheet").innerHTML=h;$("ov").classList.add("on")}
-function closeSheet(){if(typeof qiblaStop=="function")qiblaStop();$("ov").classList.remove("on","full");$("sheet").classList.remove("full")}
+function openSheet(h){if(typeof qiblaStop=="function")qiblaStop();$("sheet").classList.remove("full");$("ov").classList.remove("full","blur");$("sheet").innerHTML=h;$("ov").classList.add("on")}
+function closeSheet(){if(typeof qiblaStop=="function")qiblaStop();$("ov").classList.remove("on","full","blur");$("sheet").classList.remove("full")}
 $("ov").addEventListener("click",e=>{if(e.target.id=="ov")closeSheet()});
 
 /* نهاية وقت كل صلاة اليوم: الفجر عند الشروق، والظهر عند العصر، والعصر عند المغرب، والمغرب عند العشاء، والعشاء عند منتصف الليل */
@@ -1588,18 +1605,45 @@ $("list").addEventListener("click",e=>{
   const fem=!!(S.prof&&S.prof.gender==="f"),LST=fem?OPTSF:OPTS;
   const early=()=>Date.now()-p.s<=60*6e4,ONT=fem?["m3"]:["m10","m3"];
   const okOpt=o=>early()||!ONT.includes(o[0])||o[0]==r.o;
+  /* داخل وقت الصلاة نفسها لا يُعرض «قضاء» ولا «فائتة» */
+  const inTime=()=>Date.now()<prayEndMs(+b.dataset.i);
+  /* تمويه خفيف للشاشة الرئيسية خلف نافذة التسجيل فقط */
+  const openLog=h=>{openSheet(h);$("ov").classList.add("blur")};
   const m5late=()=>!early()&&!(r.o=="m5"&&!r.l);
   const jl=()=>!early()&&!(r.o=="m10"&&!r.l&&r.f);
   const pv_=o=>fem&&o[0]=="m10"&&jl()?"+5":(o[0]=="m5"&&m5late()?"+3":(o[2]>0?"+":"")+o[2]);
-  let sel=lock?"qada":r.o,sn=r.s,wt=r.w||0;
-  const draw=()=>{openSheet('<h2 class="hx"><span>صلاة '+p.n+'</span><button class="xx" id="xc" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></h2><div class="s"'+(!lock&&!early()?' style="display:none"':'')+'>'+(lock?(fem?qT("فاتك وقتها، ويمكنك تسجيلها قضاءً (+1 نقطة) أو عذراً شرعياً (0 نقطة)","Its time has passed. You can log it as made-up (+1 point) or as a religious excuse (0 points)"):"فاتك وقتها، ويمكنك تسجيلها قضاءً فقط (+1 نقطة)"):early()?fmt(p.s)+' · كيف أدّيتها؟':"")+'</div>'+(lock?LST.filter(o=>o[0]=="qada"||o[0]=="excuse"):LST.filter(o=>o[0]!="excuse"&&okOpt(o)&&!(o[0]=="late"&&early()&&r.o!="late"))).map(o=>'<button class="o c-'+o[0]+' '+(o[2]<0?"bad ":"")+(sel==o[0]?"sel":"")+'" data-o="'+o[0]+'"><span>'+(o[0]=="m3"&&early()||o[0]=="late"?(fem?"منفردة":"منفرداً"):o[1])+(o[0]=="late"&&!early()||o[0]=="m5"&&m5late()||fem&&o[0]=="m10"&&jl()?"*":"")+'</span><em>'+pv_(o)+'</em></button>').join("")+(!early()&&!lock?'<div class="s" style="margin:6px 0">'+(fem?"* مضى أكثر من 60 دقيقة على دخول الوقت، فلم يعد متاحاً «منفردة على وقتها»، وبسبب التأخر أكثر من ساعة على دخول الوقت تنخفض العلامات.":"* مضى أكثر من 60 دقيقة على دخول الوقت، فلم يعد متاحاً «جماعة في المسجد» و«منفرداً على وقتها»، وبسبب التأخر أكثر من ساعة على دخول الوقت تنخفض العلامات.")+'</div>':"")+(lock||sel=="excuse"?"":'<div class="row"><label>أضفت صلاة السنة (+١ نقطة)</label><button class="sw '+(sn?"on":"")+'" id="sn"></button></div>')+(p.k=="isha"&&!lock&&sel!="excuse"?'<div class="row"><label>أضفت صلاة الوتر (+٣ نقاط)</label><button class="sw '+(wt?"on":"")+'" id="wt"></button></div>':"")+(sel=="excuse"?'<div class="toast">'+qT("ستتحول بقية صلوات اليوم وسبعة أيام كاملة بعده إلى «عذر شرعي» (0 نقطة)، ويمكنك إلغاؤه في أي وقت.","The rest of today\'s prayers and the next 7 full days will be marked as a religious excuse (0 points). You can cancel it any time.")+'</div>':"")+'<button class="btn" id="ok">حفظ</button>'+(r.o&&r.o!="miss"?'<button class="btn g" id="clr">مسح التسجيل</button>':""))};
+  let sel=lock?"qada":r.o,sn=r.s,wt=r.w||0,st=0;
+  const HD='<h2 class="hx"><span>صلاة '+p.n+'</span><button class="xx" id="xc" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></h2>';
+  const draw=()=>{
+    if(st==1||st==2){const w=st==2;openLog(HD+'<div style="font-weight:700;font-size:17px;margin:6px 0 14px;color:var(--tx)">'+(w?qT("هل صليت الوتر؟","Did you pray Witr?"):qT("هل صليت السنة؟","Did you pray the sunnah?"))+'</div><button class="o" data-a="1"><span>'+qT("نعم","Yes")+'</span><em>'+(w?"+3":"+1")+'</em></button><button class="o" data-a="0"><span>'+qT("لا","No")+'</span></button>');return}
+    if(st==3){openLog(HD+'<div class="toast">'+qT("ستتحول بقية صلوات اليوم وسبعة أيام كاملة بعده إلى «عذر شرعي» (0 نقطة)، ويمكنك إلغاؤه في أي وقت.","The rest of today\'s prayers and the next 7 full days will be marked as a religious excuse (0 points). You can cancel it any time.")+'</div><button class="btn" id="xok">'+qT("تأكيد","Confirm")+'</button><button class="btn g" id="xbk">'+qT("رجوع","Back")+'</button>');return}
+    openLog(HD+'<div class="s"'+(!lock&&!early()?' style="display:none"':'')+'>'+(lock?(fem?qT("فاتك وقتها، ويمكنك تسجيلها قضاءً (+1 نقطة) أو عذراً شرعياً (0 نقطة)","Its time has passed. You can log it as made-up (+1 point) or as a religious excuse (0 points)"):"فاتك وقتها، ويمكنك تسجيلها قضاءً فقط (+1 نقطة)"):early()?fmt(p.s)+' · كيف أدّيتها؟':"")+'</div>'+(lock?LST.filter(o=>o[0]=="qada"||o[0]=="excuse"):LST.filter(o=>o[0]!="excuse"&&okOpt(o)&&!(o[0]=="late"&&early()&&r.o!="late")&&!(inTime()&&(o[0]=="qada"||o[0]=="miss")&&o[0]!=r.o))).map(o=>'<button class="o c-'+o[0]+' '+(o[2]<0?"bad ":"")+(sel==o[0]?"sel":"")+'" data-o="'+o[0]+'"><span>'+(o[0]=="m3"&&early()||o[0]=="late"?(fem?"منفردة":"منفرداً"):o[1])+(o[0]=="late"&&!early()||o[0]=="m5"&&m5late()||fem&&o[0]=="m10"&&jl()?"*":"")+'</span><em>'+pv_(o)+'</em></button>').join("")+(!early()&&!lock?'<div class="s" style="margin:6px 0">'+(fem?"* مضى أكثر من 60 دقيقة على دخول الوقت، فلم يعد متاحاً «منفردة على وقتها»، وبسبب التأخر أكثر من ساعة على دخول الوقت تنخفض العلامات.":"* مضى أكثر من 60 دقيقة على دخول الوقت، فلم يعد متاحاً «جماعة في المسجد» و«منفرداً على وقتها»، وبسبب التأخر أكثر من ساعة على دخول الوقت تنخفض العلامات.")+'</div>':"")+(r.o&&r.o!="miss"?'<button class="btn g" id="clr">مسح التسجيل</button>':""))
+  };
   draw();
+  const stale=()=>!lock&&!early()&&ONT.includes(sel)&&sel!==r.o;
+  /* الحفظ النهائي: نفس منطق زر «حفظ» السابق، يُستدعى تلقائياً بعد آخر جواب */
+  const commit=()=>{
+    if(!sel)return;
+    if(sel=="excuse"&&fem){excStart(k,+b.dataset.i);AMK="";save();closeSheet();render();return}
+    if(stale()){sel=null;st=0;draw();return}
+    S.log[k]=S.log[k]||{};S.log[k][p.k]=lock?{o:"qada",s:0,w:0,qt:Date.now()}:Object.assign({o:sel,s:sn,w:p.k=="isha"?wt:0},fem?{f:1}:{},sel=="m5"&&m5late()?{l:1}:{},fem&&sel=="m10"&&jl()?{l:1}:{});
+    save();closeSheet();render()
+  };
   $("sheet").onclick=ev=>{
     if(ev.target.closest("#xc")){closeSheet();return} /* إغلاق بدون حفظ */
-    const o=ev.target.closest(".o");if(o){if(o.classList.contains("dis"))return;sel=o.dataset.o;draw();return}
-    if(ev.target.id=="sn"){sn=sn?0:1;draw();return}
-    if(ev.target.id=="wt"){wt=wt?0:1;draw();return}
-    if(ev.target.id=="ok"&&sel){if(sel=="excuse"&&fem){excStart(k,+b.dataset.i);AMK="";save();closeSheet();render();return}if(!lock&&!early()&&ONT.includes(sel)&&sel!==r.o){sel=null;draw();return}S.log[k]=S.log[k]||{};S.log[k][p.k]=lock?{o:"qada",s:0,w:0,qt:Date.now()}:Object.assign({o:sel,s:sn,w:p.k=="isha"?wt:0},fem?{f:1}:{},sel=="m5"&&m5late()?{l:1}:{},fem&&sel=="m10"&&jl()?{l:1}:{});save();closeSheet();render()}
+    if(ev.target.closest("#xbk")){sel=lock?"qada":r.o;st=0;draw();return}
+    if(ev.target.closest("#xok")){commit();return}
+    const a=ev.target.closest("[data-a]");
+    if(a){const v=a.dataset.a=="1"?1:0;if(st==1){sn=v;if(p.k=="isha"){st=2;draw()}else commit();return}if(st==2){wt=v;commit()}return}
+    const o=ev.target.closest(".o[data-o]");
+    if(o){
+      if(o.classList.contains("dis"))return;
+      sel=o.dataset.o;
+      if(stale()){sel=null;st=0;draw();return}
+      if(sel=="excuse"){st=3;draw();return}
+      if(lock){commit();return}
+      sn=0;wt=0;st=1;draw();return
+    }
     if(ev.target.id=="clr"){delete S.log[k][p.k];AMK="";save();closeSheet();render()}
   };
 });
