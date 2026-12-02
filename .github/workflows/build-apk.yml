@@ -718,6 +718,30 @@ jobs:
                   call.resolve();
               }
 
+              @PluginMethod
+              public void setWidgetScene(PluginCall call) {
+                  try {
+                      String key = call.getString("key", "");
+                      String b64 = call.getString("data", "");
+                      if (key == null || !key.matches("[a-z]{3,10}") || b64 == null || b64.isEmpty()) {
+                          call.reject("bad");
+                          return;
+                      }
+                      int comma = b64.indexOf(',');
+                      if (b64.startsWith("data:") && comma >= 0) b64 = b64.substring(comma + 1);
+                      byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                      File dir = new File(getContext().getFilesDir(), "wscenes");
+                      if (!dir.exists()) dir.mkdirs();
+                      FileOutputStream fo = new FileOutputStream(WidgetBg.sceneFile(getContext(), key));
+                      fo.write(bytes);
+                      fo.flush();
+                      fo.close();
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject(String.valueOf(e.getMessage()));
+                  }
+              }
+
               /* ---- local backup: the user chooses where to save / which file to import ---- */
               @PluginMethod
               public void saveBackup(PluginCall call) {
@@ -1000,6 +1024,7 @@ jobs:
           import android.content.ComponentName;
           import android.content.Context;
           import android.content.Intent;
+          import android.graphics.Bitmap;
           import android.graphics.Color;
           import android.os.Build;
           import android.os.SystemClock;
@@ -1009,6 +1034,11 @@ jobs:
           import org.json.JSONObject;
 
           public class PrayerWidget extends AppWidgetProvider {
+              @Override
+              public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, android.os.Bundle opts) {
+                  refresh(context, manager, new int[]{id});
+              }
+
               static final String TICK = "com.murhaf.meeqat.WIDGET_TICK";
               static final String PREF = "meeqat_widget";
 
@@ -1105,7 +1135,13 @@ jobs:
                   int imm = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
                   PendingIntent pi = PendingIntent.getActivity(c, 77, open, PendingIntent.FLAG_UPDATE_CURRENT | imm);
                   rv.setOnClickPendingIntent(R.id.w_root, pi);
-                  m.updateAppWidget(ids, rv);
+                  for (int wid : ids) {
+                      try {
+                          Bitmap bg = WidgetBg.make(c, m, wid, now, 250, 110);
+                          if (bg != null) rv.setImageViewBitmap(R.id.w_bg, bg);
+                      } catch (Throwable e) { }
+                      m.updateAppWidget(wid, rv);
+                  }
                   scheduleNext(c, nextT);
               }
 
@@ -1194,6 +1230,7 @@ jobs:
           import android.content.ComponentName;
           import android.content.Context;
           import android.content.Intent;
+          import android.graphics.Bitmap;
           import android.graphics.Color;
           import android.os.Build;
           import android.widget.RemoteViews;
@@ -1204,6 +1241,11 @@ jobs:
           import org.json.JSONObject;
 
           public class TodayWidget extends AppWidgetProvider {
+              @Override
+              public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, android.os.Bundle opts) {
+                  refresh(context, manager, new int[]{id});
+              }
+
 
               @Override
               public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -1294,7 +1336,13 @@ jobs:
                   int imm = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
                   PendingIntent pi = PendingIntent.getActivity(c, 79, open, PendingIntent.FLAG_UPDATE_CURRENT | imm);
                   rv.setOnClickPendingIntent(R.id.d_root, pi);
-                  m.updateAppWidget(ids, rv);
+                  for (int wid : ids) {
+                      try {
+                          Bitmap bg = WidgetBg.make(c, m, wid, now, 180, 200);
+                          if (bg != null) rv.setImageViewBitmap(R.id.d_bg, bg);
+                      } catch (Throwable e) { }
+                      m.updateAppWidget(wid, rv);
+                  }
                   PrayerWidget.scheduleNext(c, nextT);
               }
           }
@@ -1307,6 +1355,159 @@ jobs:
           public class MeeqatFileProvider extends FileProvider {
           }
           JAVA_9
+          cat > $D/WidgetBg.java <<'JAVA_10'
+          package com.murhaf.meeqat;
+
+          import android.appwidget.AppWidgetManager;
+          import android.content.Context;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.BitmapShader;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.LinearGradient;
+          import android.graphics.Paint;
+          import android.graphics.Rect;
+          import android.graphics.RectF;
+          import android.graphics.Shader;
+          import android.os.Bundle;
+          import java.io.File;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          /** Draws the widget background: the same scene as the app's top card, with adjustable transparency. */
+          final class WidgetBg {
+              private WidgetBg() {}
+
+              static File sceneFile(Context c, String key) {
+                  return new File(new File(c.getFilesDir(), "wscenes"), key + ".png");
+              }
+
+              private static String prevKey(String k) {
+                  if ("fajr".equals(k)) return "isha";
+                  if ("dhuhr".equals(k)) return "fajr";
+                  if ("asr".equals(k)) return "dhuhr";
+                  if ("maghrib".equals(k)) return "asr";
+                  return "maghrib";
+              }
+
+              /** Same rule as the app: scene of the current prayer period (sunrise scene from sunrise until dhuhr). */
+              static String sceneKey(JSONObject root, long now) {
+                  try {
+                      JSONArray items = root.optJSONArray("items");
+                      if (items == null) return "isha";
+                      JSONObject nx = null;
+                      for (int i = 0; i < items.length(); i++) {
+                          JSONObject it = items.getJSONObject(i);
+                          if (it.getLong("t") > now) {
+                              nx = it;
+                              break;
+                          }
+                      }
+                      if (nx == null) return "isha";
+                      String k = nx.optString("k");
+                      if ("dhuhr".equals(k)) {
+                          JSONArray days = root.optJSONArray("days");
+                          if (days != null) {
+                              for (int d = 0; d < days.length(); d++) {
+                                  JSONObject dj = days.getJSONObject(d);
+                                  if (nx.optString("d").equals(dj.optString("d"))) {
+                                      long sr = dj.optLong("t", 0L);
+                                      if (sr > 0 && now >= sr) return "sunrise";
+                                  }
+                              }
+                          }
+                      }
+                      return prevKey(k);
+                  } catch (Exception e) {
+                      return "isha";
+                  }
+              }
+
+              static Bitmap make(Context c, AppWidgetManager m, int id, long now, int defWdp, int defHdp) {
+                  try {
+                      JSONObject root;
+                      try {
+                          root = new JSONObject(c.getSharedPreferences(PrayerWidget.PREF, Context.MODE_PRIVATE).getString("data", "{}"));
+                      } catch (Exception e) {
+                          root = new JSONObject();
+                      }
+                      int tr = root.optInt("tr", 0);
+                      if (tr < 0) tr = 0;
+                      if (tr > 100) tr = 100;
+                      float op = 1f - tr / 100f;
+
+                      float dens = c.getResources().getDisplayMetrics().density;
+                      float wdp = defWdp;
+                      float hdp = defHdp;
+                      try {
+                          Bundle o = m.getAppWidgetOptions(id);
+                          if (o != null) {
+                              int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+                              int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+                              if (w > 40) wdp = w;
+                              if (h > 40) hdp = h;
+                          }
+                      } catch (Exception e) { }
+                      float wpx = wdp * dens;
+                      float hpx = hdp * dens;
+                      float s = Math.min(1f, 720f / Math.max(wpx, hpx));
+                      int W = Math.max(8, Math.round(wpx * s));
+                      int H = Math.max(8, Math.round(hpx * s));
+                      float rad = 24f * dens * s;
+                      float sw = Math.max(1f, dens * s);
+
+                      Bitmap content = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+                      Canvas cv = new Canvas(content);
+                      Bitmap sc = null;
+                      try {
+                          File f = sceneFile(c, sceneKey(root, now));
+                          if (f.exists()) sc = BitmapFactory.decodeFile(f.getAbsolutePath());
+                      } catch (Throwable e) { }
+                      if (sc != null) {
+                          Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+                          int sw0 = sc.getWidth();
+                          int sh0 = sc.getHeight();
+                          float k = (float) W / sw0;
+                          float scaledH = sh0 * k;
+                          if (scaledH >= H) {
+                              // wide widget: fit the width and crop the sky / ground evenly (like the top card)
+                              int srcH = Math.min(sh0, Math.round(H / k));
+                              int top = (sh0 - srcH) / 2;
+                              cv.drawBitmap(sc, new Rect(0, top, sw0, top + srcH), new Rect(0, 0, W, H), p);
+                          } else {
+                              // tall widget: keep the whole scene at the bottom, extend the sky upwards
+                              int dstTop = Math.round(H - scaledH);
+                              int row = Math.max(1, Math.round(sh0 * 0.004f));
+                              cv.drawBitmap(sc, new Rect(0, row, sw0, row + 1), new Rect(0, 0, W, dstTop + 1), p);
+                              cv.drawBitmap(sc, null, new Rect(0, dstTop, W, H), p);
+                          }
+                          sc.recycle();
+                      } else {
+                          Paint gp = new Paint();
+                          gp.setShader(new LinearGradient(0, 0, W, H, 0xFF0B5D49, 0xFF03241C, Shader.TileMode.CLAMP));
+                          cv.drawRect(0, 0, W, H, gp);
+                      }
+
+                      Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+                      Canvas oc = new Canvas(out);
+                      Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                      fill.setShader(new BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                      fill.setAlpha(Math.round(255f * op));
+                      oc.drawRoundRect(new RectF(0, 0, W, H), rad, rad, fill);
+                      Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
+                      st.setStyle(Paint.Style.STROKE);
+                      st.setStrokeWidth(sw);
+                      st.setColor(Color.argb(Math.round(0x47 * op), 0xE3, 0xC0, 0x7A));
+                      oc.drawRoundRect(new RectF(sw / 2f, sw / 2f, W - sw / 2f, H - sw / 2f), rad, rad, st);
+                      content.recycle();
+                      return out;
+                  } catch (Throwable e) {
+                      return null;
+                  }
+              }
+          }
+          JAVA_10
       - name: Android manifest (permissions, receivers, service)
         run: |
           python3 - <<'PY'
@@ -1379,12 +1580,24 @@ jobs:
           mkdir -p $R/layout $R/drawable $R/xml $R/values
           cat > $R/layout/widget_prayer.xml <<'XML_0'
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/w_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="@drawable/widget_bg"
-              android:layoutDirection="rtl"
+              android:layoutDirection="rtl">
+
+          <ImageView
+              android:id="@+id/w_bg"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:importantForAccessibility="no"
+              android:scaleType="fitXY"
+              android:src="@drawable/widget_bg" />
+
+          <LinearLayout
+              android:id="@+id/w_body"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
               android:orientation="vertical"
               android:padding="14dp">
 
@@ -1393,7 +1606,7 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:layout_marginBottom="4dp"
-                  android:gravity="center_vertical"
+                  android:gravity="center"
                   android:orientation="horizontal"
                   android:visibility="gone">
 
@@ -1409,7 +1622,11 @@ jobs:
                       android:paddingTop="2dp"
                       android:text="صلاة العصر"
                       android:textColor="#F6E3B4"
-                      android:textSize="22sp"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
+                      android:textSize="26sp"
                       android:textStyle="bold" />
 
                   <Chronometer
@@ -1425,8 +1642,12 @@ jobs:
                       android:paddingTop="2dp"
                       android:text="+00:26:03"
                       android:textColor="#F6E3B4"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textDirection="ltr"
-                      android:textSize="13sp"
+                      android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
 
@@ -1443,7 +1664,11 @@ jobs:
                       android:layout_weight="1"
                       android:text="الصلاة القادمة"
                       android:textColor="#E3C07A"
-                      android:textSize="12sp" />
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
+                      android:textSize="14sp" />
 
                   <TextView
                       android:id="@+id/w_time"
@@ -1451,7 +1676,11 @@ jobs:
                       android:layout_height="wrap_content"
                       android:text="05:09 ص"
                       android:textColor="#CCFFFFFF"
-                      android:textSize="12sp" />
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
+                      android:textSize="14sp" />
               </LinearLayout>
 
               <LinearLayout
@@ -1467,7 +1696,11 @@ jobs:
                       android:maxLines="1"
                       android:text="الفجر"
                       android:textColor="#FFFFFF"
-                      android:textSize="19sp"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
+                      android:textSize="22sp"
                       android:textStyle="bold" />
 
                   <Chronometer
@@ -1478,8 +1711,12 @@ jobs:
                       android:layoutDirection="ltr"
                       android:text="00:10:22"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textDirection="ltr"
-                      android:textSize="13sp"
+                      android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
 
@@ -1505,7 +1742,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="الفجر"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
 
                       <TextView
                           android:id="@+id/w_t0"
@@ -1513,7 +1754,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="05:09"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
                   </LinearLayout>
 
                   <LinearLayout
@@ -1529,7 +1774,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="الظهر"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
 
                       <TextView
                           android:id="@+id/w_t1"
@@ -1537,7 +1786,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="11:59"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
                   </LinearLayout>
 
                   <LinearLayout
@@ -1553,7 +1806,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="العصر"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
 
                       <TextView
                           android:id="@+id/w_t2"
@@ -1561,7 +1818,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="03:04"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
                   </LinearLayout>
 
                   <LinearLayout
@@ -1577,7 +1838,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="المغرب"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
 
                       <TextView
                           android:id="@+id/w_t3"
@@ -1585,7 +1850,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="05:25"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
                   </LinearLayout>
 
                   <LinearLayout
@@ -1601,7 +1870,11 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="العشاء"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
 
                       <TextView
                           android:id="@+id/w_t4"
@@ -1609,10 +1882,15 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="06:40"
                           android:textColor="#B3FFFFFF"
-                          android:textSize="11sp" />
+                          android:shadowColor="#99000000"
+                          android:shadowDx="0"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textSize="13sp" />
                   </LinearLayout>
               </LinearLayout>
           </LinearLayout>
+          </FrameLayout>
           XML_0
           cat > $R/drawable/widget_bg.xml <<'XML_1'
           <?xml version="1.0" encoding="utf-8"?>
@@ -1659,12 +1937,24 @@ jobs:
           XML_3
           cat > $R/layout/widget_today.xml <<'XML_4'
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:id="@+id/d_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="@drawable/widget_bg"
-              android:layoutDirection="rtl"
+              android:layoutDirection="rtl">
+
+          <ImageView
+              android:id="@+id/d_bg"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:importantForAccessibility="no"
+              android:scaleType="fitXY"
+              android:src="@drawable/widget_bg" />
+
+          <LinearLayout
+              android:id="@+id/d_body"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
               android:orientation="vertical"
               android:padding="12dp">
 
@@ -1684,6 +1974,10 @@ jobs:
                       android:layout_weight="1"
                       android:text="مواقيت اليوم"
                       android:textColor="#E3C07A"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="13sp"
                       android:textStyle="bold" />
 
@@ -1694,6 +1988,10 @@ jobs:
                       android:maxLines="1"
                       android:text="الجمعة، 27 نوفمبر"
                       android:textColor="#CCFFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="12sp" />
               </LinearLayout>
 
@@ -1715,6 +2013,10 @@ jobs:
                       android:maxLines="1"
                       android:text="الفجر"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1724,6 +2026,10 @@ jobs:
                       android:maxLines="1"
                       android:text="05:09 ص"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
@@ -1746,6 +2052,10 @@ jobs:
                       android:maxLines="1"
                       android:text="الشروق"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1755,6 +2065,10 @@ jobs:
                       android:maxLines="1"
                       android:text="06:29 ص"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
@@ -1777,6 +2091,10 @@ jobs:
                       android:maxLines="1"
                       android:text="الظهر"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1786,6 +2104,10 @@ jobs:
                       android:maxLines="1"
                       android:text="11:59 ص"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
@@ -1808,6 +2130,10 @@ jobs:
                       android:maxLines="1"
                       android:text="العصر"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1817,6 +2143,10 @@ jobs:
                       android:maxLines="1"
                       android:text="03:04 م"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
@@ -1839,6 +2169,10 @@ jobs:
                       android:maxLines="1"
                       android:text="المغرب"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1848,6 +2182,10 @@ jobs:
                       android:maxLines="1"
                       android:text="05:25 م"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
@@ -1870,6 +2208,10 @@ jobs:
                       android:maxLines="1"
                       android:text="العشاء"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp" />
 
                   <TextView
@@ -1879,10 +2221,15 @@ jobs:
                       android:maxLines="1"
                       android:text="06:40 م"
                       android:textColor="#FFFFFF"
+                      android:shadowColor="#99000000"
+                      android:shadowDx="0"
+                      android:shadowDy="1"
+                      android:shadowRadius="4"
                       android:textSize="15sp"
                       android:textStyle="bold" />
               </LinearLayout>
           </LinearLayout>
+          </FrameLayout>
           XML_4
           cat > $R/drawable/widget_row_hl.xml <<'XML_5'
           <?xml version="1.0" encoding="utf-8"?>
