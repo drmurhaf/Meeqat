@@ -430,6 +430,7 @@ const ac=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();retu
 let MG=null,CURV=1;const mg=()=>{const c=ac();if(!MG||MG.context!==c){MG=c.createGain();MG.connect(c.destination)}return MG};
 const VK={"":"vol",sndpre:"volPre",snda20:"volA20",snda60:"volA60",snde10:"volE10"};
 const volPct=v=>(v>=5&&v<=100)?v:100;
+const wtP=v=>Math.min(100,Math.max(0,Math.round(+v||0)));
 const volP=slot=>volPct(S[VK[slot||""]]);
 function setVolLive(vg){CURV=vg;try{AE.volume=vg}catch(e){}if(MG){try{MG.gain.value=vg}catch(e){}}}
 function tone(f,t0,dur,type,vol){const c=ac(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+0.03);g.gain.exponentialRampToValueAtTime(0.0001,n+dur);o.connect(g);g.connect(mg());TNS.push(o);o.start(n);o.stop(n+dur+0.05)}
@@ -1024,14 +1025,33 @@ let NWSIG="";
 /* بيانات ويدجت الشاشة الرئيسية (بطاقة الصلاة القادمة) */
 function nativeWidget(){
   if(!NATIVE_AD||!T.length)return;
-  const sig=[TD,S.tf,S.lat,S.lng,S.method,S.asr,LANG_EN].join("|");
+  try{nativeScenes()}catch(e){}
+  const sig=[TD,S.tf,S.lat,S.lng,S.method,S.asr,LANG_EN,wtP(S.wtr)].join("|");
   if(sig===NWSIG)return;NWSIG=sig;
   const items=[],days=[];
   for(let g=0;g<=8;g++){const x=new Date();x.setHours(12,0,0,0);x.setDate(x.getDate()+g);const dk=key(x),tt=g==0?T:times(new Date(x));
     let lbl="";try{lbl=x.toLocaleDateString(LANG_EN?"en-US":"ar-u-nu-latn",{weekday:"long",day:"numeric",month:"long"})}catch(e){}
     days.push({d:dk,t:+tt[0].sr,sr:fmt(tt[0].sr),lbl});
     tt.forEach(p=>items.push({t:+p.s,k:p.k,n:p.n,tm:fmt(p.s),d:dk}))}
-  try{NATIVE_AD.setWidgetData({data:trObj({next:"الصلاة القادمة",today:"مواقيت اليوم",sun:"الشروق",days,items})}).catch(()=>{})}catch(e){}
+  try{NATIVE_AD.setWidgetData({data:trObj({next:"الصلاة القادمة",today:"مواقيت اليوم",sun:"الشروق",tr:wtP(S.wtr),days,items})}).catch(()=>{})}catch(e){}
+}
+/* صور مشاهد البطاقة العلوية للودجت: تُرسم مرة واحدة من نفس heroScene وتُحفظ في الجانب الأصلي، ويختار الودجت المشهد المناسب لوقت الصلاة */
+const WSC_VER="1";let WSCB=false;
+async function nativeScenes(){
+  if(!NATIVE_AD||WSCB)return;WSCB=true;
+  try{if(localStorage.getItem("salat_wsc")===WSC_VER)return}catch(e){}
+  try{
+    for(const k of ["sunrise","fajr","dhuhr","asr","maghrib","isha"]){
+      const svg=heroScene(k).replace('<svg class="hbg"','<svg xmlns="http://www.w3.org/2000/svg" width="800" height="280"');
+      const img=new Image();
+      await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});
+      const cv=document.createElement("canvas");cv.width=800;cv.height=280;
+      cv.getContext("2d").drawImage(img,0,0,800,280);
+      await NATIVE_AD.setWidgetScene({key:k,data:cv.toDataURL("image/png")});
+    }
+    try{localStorage.setItem("salat_wsc",WSC_VER)}catch(e){}
+    NWSIG="";nativeWidget();
+  }catch(e){}
 }
 let NOPT="";
 function nativeOpts(){
@@ -1693,6 +1713,7 @@ $("gear").onclick=()=>{
     card("snd","🔊","تنبيه وقت الصلاة",(d.notif?((SNDS.find(x=>x[0]==d.snd)||[0,""])[1])+" · مفعّلة":"التنبيهات متوقفة"),'<div class="row"><label>تنبيهات أوقات الصلاة</label><button class="sw '+(d.notif?"on":"")+'" id="nt"></button></div>'+(d.notif?'':'<div class="toast" style="margin-top:0">التنبيهات متوقفة: لن يصدر أي صوت أو إشعار عند دخول وقت الصلاة.</div>')+(d.notif?('<div class="row"><label>صوت التنبيه</label></div><select id="sd">'+SNDS.map(s=>'<option value="'+s[0]+'" '+(d.snd==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.snd=="custom"?'<div class="row"><label>'+(d.sndName?("الملف: "+d.sndName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf" accept="audio/*">':"")+(d.snd!="off"?volUI("vl_snd",volPct(d.vol)):"")+'<button class="btn g pvb'+(PVID=="pv"?" on":"")+'" id="pv" style="margin-top:8px">'+pvLabel(PVID=="pv")+'</button>'+(d.snd!="off"?'<div class="row"><label>تفعيل التنبيه لكل صلاة</label></div>'+NAMES.map(n=>'<div class="row"><label>'+n[1]+'</label><button class="sw '+((d.pm||{})[n[0]]!==false?"on":"")+'" id="pm_'+n[0]+'"></button></div>').join(""):"")):""))+
     card("pre","⏰","تنبيهات قبل الصلاة وعدم التسجيل",(d.pre?d.pre+" دقيقة قبل الصلاة":"بدون تنبيه قبل الصلاة"),'<div class="row"><label>تنبيه قبل الصلاة</label></div><select id="pr">'+[0,5,10,15,20].map(m=>'<option value="'+m+'" '+((d.pre||0)==m?"selected":"")+'>'+(m?m+" دقيقة قبل الصلاة":"بدون")+'</option>').join("")+'</select>'+((d.pre||0)>0?('<div class="row"><label>نغمة التنبيه قبل الصلاة</label></div><select id="sp">'+PRESND.map(s=>'<option value="'+s[0]+'" '+(d.sndPre==s[0]?"selected":"")+'>'+s[1]+'</option>').join("")+'</select>'+(d.sndPre=="custom"?'<div class="row"><label>'+(d.sndPreName?("الملف: "+d.sndPreName):"لم يُختر ملف بعد")+'</label></div><input type="file" id="sf2" accept="audio/*">':"")+(d.sndPre!="off"?volUI("vl_pre",volPct(d.volPre)):"")+'<button class="btn g pvb'+(PVID=="pv2"?" on":"")+'" id="pv2" style="margin-top:8px">'+pvLabel(PVID=="pv2")+'</button>'):"")+postSndUI(d)+'<div class="toast">🔔 تذكير تلقائي إن لم تسجّل الصلاة: بعد 20 دقيقة، بعد ساعة، وقبل انتهاء وقتها بـ 10 دقائق</div>')+
     card("bg","📱",NATIVE_AD?"الأذونات":"التشغيل في الخلفية",(d.ka!==false?"التشغيل في الخلفية مفعّل":"التشغيل في الخلفية متوقف"),'<div class="row"><label>إبقاء التنبيه يعمل في الخلفية</label><button class="sw '+(d.ka!==false?"on":"")+'" id="kab"></button></div><div class="toast">يشغّل صوتاً صامتاً غير مسموع ليبقى المتصفح نشطاً وقت الأذان (قد يظهر إشعار وسائط، ويستهلك بطارية أكثر قليلاً)</div>'+(NATIVE_AD?'<div class="row"><label>إيقاف الصوت بقلب الجوال على وجهه</label><button class="sw '+(d.flip!==false?"on":"")+'" id="flp"></button></div><div class="toast" style="margin-top:0">عند قلب الهاتف على وجهه يتوقف الأذان ونغمات التنبيه فوراً.</div>':"")+(NATIVE_AD?'<div class="row"><label>صلاحيات الأذان على أندرويد</label></div><div class="toast" style="margin-top:0">فعّلها ليظهر الأذان فوق التطبيقات والشاشة المقفلة.</div><div id="pmx" class="pmx">جارٍ قراءة الحالة…</div>':""))+
+    (NATIVE_AD?card("wdg","🖼️",qT("الودجت","Widget"),qT("الشفافية: ","Transparency: ")+wtP(d.wtr)+"%",'<div class="row"><label>'+qT("شفافية خلفية الودجت","Widget background transparency")+'</label><b id="wtr_v">'+wtP(d.wtr)+'%</b></div><input type="range" class="vlr" id="wtr" min="0" max="100" step="5" value="'+wtP(d.wtr)+'"><div class="toast">'+qT("0% = خلفية الودجت واضحة بالكامل، وكلما زادت النسبة صارت أشفّ. يظهر التغيير في الودجت بعد حفظ التغييرات.","0% = fully opaque widget background; higher values make it more transparent. The change appears on the widget after saving.")+'</div>'):"")+
     card("don","☕",qT("ادعم ميقات","Support Meeqat"),qT("اشتر لنا قهوة","Buy us a coffee"),kofiBody())+
     (NATIVE_AD?card("upd","⬆️",qT("التحديثات","Updates"),updSum(),updBody()):"")+
     '<div class="sec">البيانات</div>'+(d._rc?'<div class="toast" style="color:var(--bad);font-weight:700">⚠️ سيتم حذف كل سجل الصلوات نهائياً. للتأكيد اكتب كلمة «حذف» ثم اضغط تأكيد.</div><input id="rsw" type="text" autocomplete="off" placeholder="اكتب: حذف" style="margin-top:8px"><div class="two" style="margin-top:8px"><button class="btn dng cf" id="rst2" style="margin-top:0;opacity:.45" disabled>تأكيد الحذف</button><button class="btn g" id="rsx" style="margin-top:0">إلغاء</button></div>':'<button class="btn dng" id="rst" style="margin-top:0">🗑 حذف وتصفير سجل الصلوات السابقة</button>')+'<div class="toast">يحذف كل ما سجّلته من الصلوات السابقة والفائتة والنقاط ليبدأ العدّ من الصفر. إعداداتك لا تتغيّر، ولا يمكن التراجع.</div>'+
@@ -1705,7 +1726,7 @@ $("gear").onclick=()=>{
   draw();
   const sh=$("sheet");
   const grab=()=>{pgrab();const c=$("ct");if(!c)return;d.lat=+$("la").value||d.lat;d.lng=+$("ln").value||d.lng;d.method=$("mt").value;d.asr=$("as").value;d.tf=$("tf").value;if($("sd"))d.snd=$("sd").value;if($("sp"))d.sndPre=$("sp").value;PSUB.forEach(([s,K])=>{if($("sp_"+s))d["snd"+K]=$("sp_"+s).value});if($("vl_snd"))d.vol=volPct(+$("vl_snd").value);if($("vl_pre"))d.volPre=volPct(+$("vl_pre").value);PSUB.forEach(([s,K])=>{if($("vl_"+s))d["vol"+K]=volPct(+$("vl_"+s).value)});d.pre=+$("pr").value;if(c.value!="_"){d.city=c.value}const c0=CITIES[d.city];if(c0&&(Math.abs(c0[0]-d.lat)>0.0005||Math.abs(c0[1]-d.lng)>0.0005))d.city="موقع مخصص";}
-  sh.oninput=e=>{if(e.target.classList&&e.target.classList.contains("vlr")){volSlide(e.target,d);return}if(e.target.id=="rsw"){const ok=/^(حذف|delete)$/i.test(e.target.value.trim()),bt=$("rst2");if(bt){bt.disabled=!ok;bt.style.opacity=ok?1:.45}}};
+  sh.oninput=e=>{if(e.target.id=="wtr"){d.wtr=wtP(e.target.value);const wl=document.getElementById("wtr_v");if(wl)wl.textContent=d.wtr+"%";return}if(e.target.classList&&e.target.classList.contains("vlr")){volSlide(e.target,d);return}if(e.target.id=="rsw"){const ok=/^(حذف|delete)$/i.test(e.target.value.trim()),bt=$("rst2");if(bt){bt.disabled=!ok;bt.style.opacity=ok?1:.45}}};
   sh.onchange=async e=>{if(e.target.classList&&e.target.classList.contains("vlr")){volRelease();return}if(e.target.id=="pf_cal"){S.cal=e.target.value;save();try{hist();stats();render()}catch(err){}return}if(e.target.id=="pf_lg"){S.lang=e.target.value;save();location.reload();return}if(e.target.id=="pf_th"){S.theme=e.target.value;d.theme=S.theme;applyTheme(S.theme);save();return}if(e.target.id=="pr"){grab();if(!d.pre&&PVID=="pv2")stopSound();draw();return}if(e.target.id=="sd"){grab();draw();return}if(e.target.id=="sp"||e.target.id.slice(0,3)=="sp_"){grab();draw();return}if(e.target.id.slice(0,3)=="sf_"){const sb=e.target.id.slice(3),q=PSUB.find(x=>x[0]==sb);const f=e.target.files[0];if(!f||!q)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd"+sb,f);d["snd"+q[1]+"Name"]=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf2"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("sndpre",f);d.sndPreName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="sf"){const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$("ts").textContent="الملف كبير، اختر ملفاً أقل من 15 ميغابايت";return}try{await idbSet("snd",f);d.sndName=f.name;grab();draw();$("ts").textContent="تم اختيار الملف ✓"}catch(err){$("ts").textContent="تعذّر حفظ الملف"}return}if(e.target.id=="mt"||e.target.id=="as"){grab();d.mAuto=false;return}if(e.target.id=="ct"){const v=e.target.value;if(v!="_"){grab();const c=CITIES[v];d.city=v;d.lat=c[0];d.lng=c[1];d.mode="manual";const df=ccDefaults(CITY_CC[v]);if(df){d.method=df.method;d.asr=df.asr;d.mAuto=true}draw()}}};
   sh.onclick=async ev=>{
     const id=ev.target.id;
@@ -1731,7 +1752,7 @@ $("gear").onclick=()=>{
     if(id=="gl"){grab();$("ts").textContent="جارٍ تحديد الموقع…";
       if(!navigator.geolocation){$("ts").textContent="المتصفح لا يدعم تحديد الموقع، أدخل الإحداثيات يدوياً.";return}
       navigator.geolocation.getCurrentPosition(p=>{d.lat=p.coords.latitude;d.lng=p.coords.longitude;d.city="موقعي الحالي";d.mode="auto";d.locName="";draw();$("ts").textContent="تم تحديد الموقع ✓ — جارٍ تحديد اسم المدينة…";const la=d.lat,lo=d.lng;locName(la,lo).then(n=>{if(d.lat!==la||d.lng!==lo)return;d.locName=n;const df=ccDefaults(LOC_CC);if(df&&d.mAuto!==false&&$("ts")){d.method=df.method;d.asr=df.asr;d.mAuto=true;draw()}if($("ts"))$("ts").textContent="تم تحديد الموقع ✓"+(n?" · 📍 "+n:"")})},()=>{$("ts").textContent="تعذّر تحديد الموقع، اختر مدينة أو أدخل الإحداثيات يدوياً."},{timeout:10000})}
-    if(id=="sv"){grab();const pe_=profErr();if(pe_){d.open=Object.assign({},d.open,{prof:true});draw();const t=$("pf_ts");if(t){t.textContent=pe_;t.style.color="var(--bad)";t.style.fontWeight="700";t.scrollIntoView({block:"center"})}return}Object.assign(S,{prof:d.prof,mode:d.mode,city:d.city,lat:d.lat,lng:d.lng,method:d.method,asr:d.asr,tf:d.tf,snd:d.snd,sndName:d.sndName,sndPre:d.sndPre,sndPreName:d.sndPreName,pre:d.pre,notif:d.notif,ka:d.ka,flip:d.flip,vol:d.vol,volPre:d.volPre,volA20:d.volA20,volA60:d.volA60,volE10:d.volE10,pm:d.pm,sndA20:d.sndA20,sndA20Name:d.sndA20Name,sndA60:d.sndA60,sndA60Name:d.sndA60Name,sndE10:d.sndE10,sndE10Name:d.sndE10Name,locName:d.locName,mAuto:d.mAuto});if(!CITIES[S.city]&&S.city!="موقعي الحالي")S.city="موقع مخصص";save();TD="";closeSheet();render();kaSync(true);if(S.notif)showUb();else hideUb()}
+    if(id=="sv"){grab();const pe_=profErr();if(pe_){d.open=Object.assign({},d.open,{prof:true});draw();const t=$("pf_ts");if(t){t.textContent=pe_;t.style.color="var(--bad)";t.style.fontWeight="700";t.scrollIntoView({block:"center"})}return}Object.assign(S,{prof:d.prof,mode:d.mode,city:d.city,lat:d.lat,lng:d.lng,method:d.method,asr:d.asr,tf:d.tf,snd:d.snd,sndName:d.sndName,sndPre:d.sndPre,sndPreName:d.sndPreName,pre:d.pre,notif:d.notif,ka:d.ka,flip:d.flip,wtr:wtP(d.wtr),vol:d.vol,volPre:d.volPre,volA20:d.volA20,volA60:d.volA60,volE10:d.volE10,pm:d.pm,sndA20:d.sndA20,sndA20Name:d.sndA20Name,sndA60:d.sndA60,sndA60Name:d.sndA60Name,sndE10:d.sndE10,sndE10Name:d.sndE10Name,locName:d.locName,mAuto:d.mAuto});if(!CITIES[S.city]&&S.city!="موقعي الحالي")S.city="موقع مخصص";save();TD="";closeSheet();render();kaSync(true);if(S.notif)showUb();else hideUb()}
   };
 };
 /* تصفّح الأيام السابقة في الصفحة الرئيسية: السحب لليسار = اليوم السابق، ولليمين = العودة نحو اليوم (عرض فقط) */
